@@ -1,0 +1,77 @@
+# Workflow tasks on Camunda 7
+
+The generic contract of a `@WorkflowTask` method (aggregate loaded, method invoked, aggregate saved; `TaskException`
+= BPMN error with committed changes; any other exception = rollback and retry) is described in the
+[VanillaBP wiki](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks). This page adds
+what Camunda 7 does with it.
+
+## Wiring in the BPMN
+
+Implement a service task (also send, business-rule and script tasks) as **Expression** `${myTaskDefinition}` or as
+**Delegate expression** — the expression text names the `@WorkflowTask` method's task definition (which defaults
+to the method name):
+
+| Method | BPMN implementation | Expression |
+|---|---|---|
+| `@WorkflowTask void processPayment(Ride ride)` | Expression | `${processPayment}` |
+| `@WorkflowTask(taskDefinition = "chargeCustomer")` | Expression | `${chargeCustomer}` |
+| a method declaring `@TaskId` | **Delegate expression** | `${myAsyncTask}` |
+
+At deployment the adapter validates both directions (every BPMN task has a matching method, every method matches a
+task of one of its class' BPMN processes) with guiding messages.
+
+**External tasks (`camunda:topic`) are not supported yet.**
+
+## Transaction boundaries and retries
+
+The adapter forces `asyncBefore`/`asyncAfter` onto service-like tasks at parse time: **every task runs in its own
+job transaction**, aligning the embedded engine with remote BPMS (several tasks in one transaction is an
+anti-pattern). The handler runs INSIDE that job transaction, with the CDI request context activated on Quarkus —
+business changes and engine state commit or roll back together.
+
+A technical exception therefore rolls back the job transaction; the engine's job executor retries the job (3
+attempts by default) and finally creates an incident. Since the engine is embedded and transactional, handlers are
+**not** invoked at-least-once the way remote BPMS invoke them — but idempotent handlers remain good practice.
+
+## Asynchronous tasks (`@TaskId`)
+
+A method declaring a `@TaskId` parameter leaves the task open; the value is the parked execution's ID.
+
+- Such a task **must be wired by *Delegate expression***. A task wired by *Expression* completes when the
+  expression returns and could never stay open — a guiding error explains this at runtime.
+- `ProcessService#completeTask(aggregate, taskId)` signals the parked execution;
+  `#cancelTask(aggregate, taskId, errorCode)` signals it with the adapter's cancel marker so the behavior
+  propagates the BPMN error (error-boundary routing).
+- Both run **entirely within the caller's transaction** on engines sharing the application's datasource: a
+  rollback leaves the task open, business data and engine state stay consistent automatically. Adapter ids on
+  their own datasource run two-phase through the outbox instead — see
+  [Transactional behavior](Transactional-behavior).
+- `@TaskEvent CANCELED` **is** delivered: an END execution listener attached at parse time invokes handlers
+  subscribing to lifecycle events when the open task's activity is canceled (interrupting boundary event, instance
+  termination), within the cancellation's transaction.
+
+## User tasks
+
+The user task's **`camunda:formKey` is the task definition**. A matching `@WorkflowTask` method is an OPTIONAL
+notification handler:
+
+- It is invoked on the engine's global CREATE and DELETE task-listener events, delivering `@TaskEvent` `CREATED` /
+  `CANCELED` and the task's ID via `@TaskId`. The listeners are attached as BUILT-IN listeners at parse time, so
+  they run before modeller-defined ones.
+- The handler never completes the task. `ProcessService#completeUserTask` maps to `TaskService.complete`,
+  `#cancelUserTask` to `TaskService.handleBpmnError` (error-boundary routing) — within the caller's transaction on
+  shared-datasource engines, two-phase on separate-datasource adapter ids.
+
+## Expressions read the workflow aggregate
+
+Gateway conditions, timer definitions and multi-instance collections like `${riskAcceptable}` or `${items}`
+resolve against the workflow aggregate identified by the business key (getter → boolean getter → field). Spring
+beans remain resolvable on Spring Boot. No process variables need to be set — the aggregate is the source of
+truth.
+
+## Task-scoped configuration
+
+The adapter currently has no task-scoped configuration keys; the
+[four-level configuration pattern](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#task-scoped-adapter-configuration)
+therefore does not apply to Camunda 7. Retry behavior is the engine's (job executor retries), configured on the
+engine respectively in the BPMN (`camunda:failedJobRetryTimeCycle`).

@@ -1,1 +1,98 @@
-Welcome to the vanillabp-camunda7-adapter wiki!
+## VanillaBP adapter for Camunda 7
+
+This adapter connects a [VanillaBP](https://www.vanillabp.io) business application to
+[Camunda 7](https://camunda.com/), the **embedded** workflow engine: it runs inside your application's JVM, on
+your application's database and — this is the whole point of Camunda 7 — **within your application's
+transaction**.
+
+Everything not specific to Camunda 7 (workflow modules, workflow aggregates, the `@WorkflowTask` contract, BPMS
+migration, Spring Boot / Quarkus setup) is documented in the
+**[VanillaBP wiki](https://github.com/vanillabp/adapter-platform-integration/wiki)**. Read that first — this wiki
+only adds what is Camunda 7 specific.
+
+### Contents
+
+1. [Getting started](#getting-started)
+1. [Configuration](Configuration) — the adapter's keys below `vanillabp.adapters.<id>.*`
+1. [Workflow tasks](Workflow-tasks) — how BPMN tasks are wired to `@WorkflowTask` methods, retries, user tasks
+1. [Message correlation](Message-correlation) — how messages reach a running workflow
+1. [Transactional behavior](Transactional-behavior) — the in-transaction guarantee and its exceptions
+1. [Modelling BPMN for Camunda 7](#modelling-bpmn-for-camunda-7)
+
+## Getting started
+
+### Spring Boot
+
+One dependency; it transitively pulls in the platform-neutral adapter core and the VanillaBP Spring Boot
+integration:
+
+```xml
+<dependency>
+  <groupId>org.camunda.community.vanillabp</groupId>
+  <artifactId>camunda7-adapter-spring-boot</artifactId>
+  <version>2.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+### Quarkus
+
+Both VanillaBP and the adapter are Quarkus extensions, so both have to be added explicitly:
+
+```xml
+<dependency>
+  <groupId>io.vanillabp</groupId>
+  <artifactId>vanillabp-quarkus-integration</artifactId>
+  <version>2.0.0-SNAPSHOT</version>
+</dependency>
+<dependency>
+  <groupId>org.camunda.community.vanillabp</groupId>
+  <artifactId>camunda7-adapter-quarkus</artifactId>
+  <version>2.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+**JVM mode only — native images are not supported.** The engine stack (MyBatis, JUEL, scripting, reflective
+delegate instantiation) is reflection-heavy; Camunda never supported native images and neither do the forks.
+
+### Minimal configuration
+
+The adapter provides the VanillaBP adapter *type* `camunda7`. Give an adapter instance an id, point its `type` at
+`camunda7` and reference the id in the prioritized adapters:
+
+```yaml
+vanillabp:
+  prioritized-adapters:
+    - c7
+  adapters:
+    c7:
+      type: camunda7
+```
+
+That is all: the embedded engine is built on the application's `DataSource` and transaction manager, its schema is
+created on boot and the BPMN files of every workflow module are deployed. All further keys are optional and
+documented on the [Configuration](Configuration) page.
+
+A `DataSource` and a transaction manager must be present — a Camunda 7 application always needs a database.
+
+## Supported Camunda version
+
+This adapter pins Camunda **7.24.x**. Camunda 7.24 is the final feature release of Camunda 7 (October 2025, LTS);
+the community edition is **end-of-life**, no further community releases are expected. Migrating away from it
+without touching business code is exactly what VanillaBP's
+[BPMS migration](https://github.com/vanillabp/adapter-platform-integration/wiki/BPMS-migration) is for.
+
+## Modelling BPMN for Camunda 7
+
+Model with the [Camunda Modeler](https://camunda.com/download/modeler/) (Camunda 7 / *Platform* diagrams). The
+BPMN elements and attributes Camunda 7 supports are documented in the
+[Camunda 7 BPMN 2.0 reference](https://docs.camunda.org/manual/7.24/reference/bpmn20/).
+
+VanillaBP narrows this down considerably, because the workflow aggregate — not process variables — is the source
+of truth:
+
+- **Tasks** are wired by expression rather than by Java delegate classes — see [Workflow tasks](Workflow-tasks).
+- **Expressions** in gateway conditions, timer definitions and multi-instance collections (`${riskAcceptable}`,
+  `${items}`) resolve against the workflow aggregate identified by the business key (getter → boolean getter →
+  field). No process variables have to be set.
+- **Messages** are correlated by the workflow aggregate's ID — see [Message correlation](Message-correlation).
+- **Input/output mappings** are only needed where a `@WorkflowTask` method declares a `@TaskParam`.

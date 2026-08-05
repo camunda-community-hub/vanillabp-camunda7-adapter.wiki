@@ -1,0 +1,103 @@
+# Configuration
+
+The adapter is configured at VanillaBP's canonical per-adapter location
+`vanillabp.adapters.<id>.*`, where `<id>` is the id of the adapter instance (see
+[Configure the adapters](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#configure-the-adapters)).
+All keys below are optional; the type is not:
+
+```yaml
+vanillabp:
+  prioritized-adapters:
+    - c7
+  adapters:
+    c7:
+      type: camunda7
+      # create/upgrade the engine schema on boot (engine values, e.g. true, false,
+      # create-drop); default: true
+      database-schema-update: true
+      # engine-wide default history time-to-live (Camunda 7.24 rejects deployments
+      # of processes without one); default: P180D; a process may override it via
+      # camunda:historyTimeToLive
+      history-time-to-live: P180D
+      # OPTIONAL: the name of an APPLICATION-PROVIDED datasource this id's engine
+      # runs on - see 'Several engines side by side' below
+      data-source-name: legacy
+```
+
+| Key | Default | Description |
+|---|---|---|
+| `type` | — | must be `camunda7` |
+| `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually (e.g. Flyway/Liquibase) |
+| `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive` |
+| `data-source-name` | — | name of an application-provided datasource this engine runs on. Required for every *additional* adapter id — read the caveat below |
+
+## Several engines side by side
+
+The same type may be configured under several ids (e.g. an old and a new Camunda 7 engine during a migration) —
+**each id gets its OWN embedded engine**, named `vanillabp-camunda7-<id>`. Two embedded engines must never share
+one database schema (they would be the same engine state), so every additional id needs its own datasource; the
+boot fails with a guiding message otherwise.
+
+Setting up datasources is deliberately the application's concern — **VanillaBP never builds its own pool**. The
+key `data-source-name` is identical on both platforms, only what it references differs:
+
+### Spring Boot
+
+`data-source-name` is the name of a `DataSource` bean. Declare it with `defaultCandidate = false` so it stays out
+of by-type injection and Spring Boot's default-datasource auto-configuration stays active (the standard pattern
+for additional application datasources):
+
+```java
+@Bean(defaultCandidate = false)
+public DataSource legacy() {
+    return DataSourceBuilder.create()...build();
+}
+```
+
+### Quarkus
+
+`data-source-name` is the name of a named Agroal datasource declared under `quarkus.datasource.<name>.*`:
+
+```yaml
+quarkus:
+  datasource:            # the application's default datasource (aggregates + engine)
+    db-kind: postgresql
+    ...
+    legacy:              # a second, named datasource for the OLD engine
+      db-kind: postgresql
+      ...
+vanillabp:
+  adapters:
+    c7:
+      type: camunda7     # runs on the default datasource (in-transaction guarantee)
+    c7-legacy:
+      type: camunda7
+      data-source-name: legacy   # runs on its own schema
+```
+
+An unknown `data-source-name` and two adapter ids sharing one datasource fail the boot with guiding messages.
+
+**Caveat:** an engine on its own datasource cannot join the caller's transaction — see
+[Transactional behavior](Transactional-behavior).
+
+## Engine wiring
+
+The engine is built by the adapter itself, not by `camunda-bpm-spring-boot-starter` (which is incompatible with
+the Spring Boot 4.1 baseline VanillaBP Version 2 builds on) and not by Camunda's Quarkus extension (version-locked
+to older Quarkus releases). Per configured adapter id the engine:
+
+- uses the application's `DataSource` and transaction manager (Spring Boot: `PlatformTransactionManager`; Quarkus:
+  Agroal plus Narayana JTA), so engine commands join the caller's transaction — unless `data-source-name` points
+  it at its own datasource,
+- creates/upgrades its schema on boot (`database-schema-update`),
+- applies the default history time-to-live (`history-time-to-live`), and
+- runs asynchronous continuations on a dedicated job executor thread pool (thread names contain the adapter id),
+  activated only while workflow processing is started: it starts after the application is ready and stops on
+  graceful shutdown, before the engine closes.
+
+## BPMN deployment
+
+On boot the adapter reads every executable BPMN process (`<bpmn:process isExecutable="true">`; a file may contain
+several) below each workflow module's configured `resources-location` and deploys them as a single Camunda
+deployment per module. The **workflow module ID becomes the Camunda tenant ID**, so BPMN process ids are isolated
+between modules. Duplicate filtering is enabled — unchanged models are not redeployed on every boot.
