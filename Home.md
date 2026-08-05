@@ -66,8 +66,9 @@ vanillabp:
     camunda7:
 ```
 
-*On Quarkus* the section has to carry at least one property, otherwise the configuration binder does not see the
-adapter id at all (`No adapters configured!`). Keep the type there:
+*On Quarkus* the section has to carry at least one property: the configuration binder derives the configured ids
+from the property names, so a section consisting of the id alone is dropped and the boot fails with
+`No adapters configured!` (plus a note explaining it). Keep the type there:
 
 ```yaml
 vanillabp:
