@@ -3,7 +3,8 @@
 The adapter is configured at VanillaBP's canonical per-adapter location
 `vanillabp.adapters.<id>.*`, where `<id>` is the id of the adapter instance (see
 [Configure the adapters](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#configure-the-adapters)).
-All keys below are optional; the type is not:
+All keys below are optional — including `type`, as long as the adapter id IS the type (see
+[Minimal configuration](Home#minimal-configuration)):
 
 ```yaml
 vanillabp:
@@ -11,7 +12,7 @@ vanillabp:
     - c7
   adapters:
     c7:
-      type: camunda7
+      type: camunda7   # only needed because the id 'c7' is not the type
       # create/upgrade the engine schema on boot (engine values, e.g. true, false,
       # create-drop); default: true
       database-schema-update: true
@@ -26,7 +27,7 @@ vanillabp:
 
 | Key | Default | Description |
 |---|---|---|
-| `type` | — | must be `camunda7` |
+| `type` | the adapter id | must be `camunda7`; may be omitted if the adapter id already IS `camunda7` |
 | `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually (e.g. Flyway/Liquibase) |
 | `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive` |
 | `data-source-name` | — | name of an application-provided datasource this engine runs on. Required for every *additional* adapter id — read the caveat below |

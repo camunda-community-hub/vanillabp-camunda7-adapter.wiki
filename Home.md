@@ -56,8 +56,28 @@ delegate instantiation) is reflection-heavy; Camunda never supported native imag
 
 ### Minimal configuration
 
-The adapter provides the VanillaBP adapter *type* `camunda7`. Give an adapter instance an id, point its `type` at
-`camunda7` and reference the id in the prioritized adapters:
+The adapter provides the VanillaBP adapter *type* `camunda7`. If Camunda 7 is the only BPMS of your application,
+name the adapter id after the type — then, by convention over configuration, neither `type` nor
+`prioritized-adapters` has to be configured:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+```
+
+*On Quarkus* the section has to carry at least one property, otherwise the configuration binder does not see the
+adapter id at all (`No adapters configured!`). Keep the type there:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      type: camunda7
+```
+
+Give the adapter instance a **custom id** whenever the id is not the type — e.g. to run two Camunda 7 engines side
+by side. Then the type and the priority list are required:
 
 ```yaml
 vanillabp:
