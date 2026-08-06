@@ -58,24 +58,21 @@ delegate instantiation) is reflection-heavy; Camunda never supported native imag
 ### Minimal configuration
 
 The adapter provides the VanillaBP adapter *type* `camunda7`. If Camunda 7 is the only BPMS of your application,
-name the adapter id after the type — then, by convention over configuration, neither `type` nor
-`prioritized-adapters` has to be configured:
+**adding the dependency is the configuration** — no `vanillabp.*` property at all: the adapter is derived from the
+classpath (its id is the type `camunda7`), your workflow modules are found by their descriptors and their BPMN is
+read from the [conventional location](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#where-vanillabp-looks-for-bpmn-files)
+`classpath*:<workflow-module-id>/processes/camunda7`.
+
+The engine runs on the application's datasource, so nothing has to be pointed at a database either — unless the
+application provides SEVERAL datasources, see [Configuration](Configuration#choosing-the-datasource).
+
+Everything you may still want to configure lives in the adapter's own section:
 
 ```yaml
 vanillabp:
   adapters:
     camunda7:
-```
-
-*On Quarkus* the section has to carry at least one property: the configuration binder derives the configured ids
-from the property names, so a section consisting of the id alone is dropped and the boot fails with
-`No adapters configured!` (plus a note explaining it). Keep the type there:
-
-```yaml
-vanillabp:
-  adapters:
-    camunda7:
-      type: camunda7
+      history-time-to-live: P30D
 ```
 
 Give the adapter instance a **custom id** whenever the id is not the type — e.g. to run two Camunda 7 engines side

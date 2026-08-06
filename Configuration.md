@@ -23,6 +23,9 @@ vanillabp:
       # OPTIONAL: the name of an APPLICATION-PROVIDED datasource this id's engine
       # runs on - see 'Several engines side by side' below
       data-source-name: legacy
+      # OPTIONAL: prefix of the engine's database tables - lets two ids share ONE
+      # datasource while running separate engines
+      table-prefix: NEW_
 ```
 
 | Key | Default | Description |
@@ -30,14 +33,44 @@ vanillabp:
 | `type` | the adapter id | must be `camunda7`; may be omitted if the adapter id already IS `camunda7` |
 | `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually (e.g. Flyway/Liquibase) |
 | `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive` |
-| `data-source-name` | — | name of an application-provided datasource this engine runs on. Required for every *additional* adapter id — read the caveat below |
+| `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct — read the caveats below |
+| `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), e.g. `NEW_` or a schema prefix `MYSCHEMA.`. Lets two adapter ids share ONE datasource while running separate engines. The tables of each prefix have to exist — `database-schema-update` creates them, but a schema named in the prefix has to exist beforehand |
+
+## Choosing the datasource
+
+The engine runs on the application's **default datasource** — that is the embedded-engine guarantee: engine state
+commits and rolls back together with your business data, without any configuration.
+
+As soon as the application provides **more than one datasource**, VanillaBP does not guess (not even a `@Primary`
+bean decides it — an embedded engine writes its `ACT_*` tables into whatever database it gets): the boot fails
+with a guiding message listing the available datasources, and `data-source-name` names the one to use.
+
+The application's default datasource has no name of its own, so it is named by the **reserved value `default`**:
+
+```yaml
+vanillabp:
+  adapters:
+    c7:
+      data-source-name: default   # the application's default datasource
+    c7-legacy:
+      type: camunda7
+      data-source-name: legacy    # a second, application-provided datasource
+```
+
+`default` keeps the embedded-engine guarantee (engine commands join the caller's transaction); any other name is a
+separate datasource — see the caveat below.
 
 ## Several engines side by side
 
 The same type may be configured under several ids (e.g. an old and a new Camunda 7 engine during a migration) —
 **each id gets its OWN embedded engine**, named `vanillabp-camunda7-<id>`. Two embedded engines must never share
-one database schema (they would be the same engine state), so every additional id needs its own datasource; the
-boot fails with a guiding message otherwise.
+one database *and* table prefix (they would be the same engine state), so the ids have to be **distinguishable**:
+
+- an own datasource per id (`data-source-name`), or
+- one datasource and an own `table-prefix` per id — the migration setup on a single database.
+
+Ids which cannot be told apart fail the boot with a guiding message naming both remedies (the check runs through
+VanillaBP's adapter SPI, so every BPMS adapter is held to the same rule).
 
 Setting up datasources is deliberately the application's concern — **VanillaBP never builds its own pool**. The
 key `data-source-name` is identical on both platforms, only what it references differs:
