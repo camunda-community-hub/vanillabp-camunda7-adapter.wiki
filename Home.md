@@ -17,6 +17,7 @@ only adds what is Camunda 7 specific.
 1. [Workflow tasks](Workflow-tasks) — how BPMN tasks are wired to `@WorkflowTask` methods, retries, user tasks
 1. [Message correlation](Message-correlation) — how messages reach a running workflow
 1. [Transactional behavior](Transactional-behavior) — the in-transaction guarantee and its exceptions
+1. [Viewing workflows](Viewing-workflows) — process definitions, BPMN XML and the execution history
 1. [Modelling BPMN for Camunda 7](#modelling-bpmn-for-camunda-7)
 
 ## Getting started
