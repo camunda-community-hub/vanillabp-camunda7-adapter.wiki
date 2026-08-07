@@ -82,7 +82,7 @@ This adapter runs the engine **embedded**: BPMN expressions are evaluated agains
 
 What you DO share — by annotating the aggregate, an attribute or a getter with `@SyncWithBPMS` (see [workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)) — is written as **Camunda process variables for one purpose only: context information for operators** looking at a workflow in Cockpit. VanillaBP never reads those variables back; the aggregate stays the single source of truth.
 
-The variables are written when the workflow is started and refreshed when an asynchronous task is completed or canceled.
+The variables are written when the workflow is started and refreshed when an asynchronous task is completed or canceled. They are deliberately NOT refreshed after every `@WorkflowTask` method: an expression never depends on them (the engine reads the aggregate live), so refreshing them on the hot path would cost without buying anything. In other words, the operator context shows the state of the last of the moments named above — for the current state, look at the aggregate.
 
 **The one place variables ARE read** is `@TaskParam`: a parameter your `@WorkflowTask` method asks for is taken from the task's input mapping — that is the BPMN model deliberately handing something over, not a sync.
 
