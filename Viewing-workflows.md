@@ -16,8 +16,9 @@ definitions of older deployments stay resolvable as long as they are deployed in
 
 ## Addressing
 
-- The workflow is found by its **business key** (the workflow aggregate's ID) and the **tenant id** (the workflow
-  module).
+- The workflow is found by its **business key** (the workflow aggregate's ID) and — in the default
+  [name-clash-avoidance mode](Configuration#keeping-workflow-modules-apart) — the **tenant id** (the workflow
+  module). Without a tenant the prefixed process definition key identifies the module instead.
 - The **history context** of a call activity is the called instance's process instance ID. A context belonging to
   a different workflow is rejected (and logged) — you cannot read a foreign workflow's history through it.
 - The **process definition id** inside VanillaBP's opaque id is Camunda's own process definition id

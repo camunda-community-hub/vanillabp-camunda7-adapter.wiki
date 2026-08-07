@@ -34,6 +34,7 @@ vanillabp:
 | `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually (e.g. Flyway/Liquibase) |
 | `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive` |
 | `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct — read the caveats below |
+| `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). Ignored by `use-prefix`/`none`, which deploy without a tenant |
 | `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), e.g. `NEW_` or a schema prefix `MYSCHEMA.`. Lets two adapter ids share ONE datasource while running separate engines. The tables of each prefix have to exist — `database-schema-update` creates them, but a schema named in the prefix has to exist beforehand |
 
 ## Choosing the datasource
@@ -133,5 +134,24 @@ to older Quarkus releases). Per configured adapter id the engine:
 
 On boot the adapter reads every executable BPMN process (`<bpmn:process isExecutable="true">`; a file may contain
 several) below each workflow module's configured `resources-location` and deploys them as a single Camunda
-deployment per module. The **workflow module ID becomes the Camunda tenant ID**, so BPMN process ids are isolated
-between modules. Duplicate filtering is enabled — unchanged models are not redeployed on every boot.
+deployment per module. Duplicate filtering is enabled — unchanged models are not redeployed on every boot.
+
+## Keeping workflow modules apart
+
+How the modules are kept apart is decided by the
+[name-clash-avoidance mode](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided):
+
+| Mode | Deployment |
+|---|---|
+| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID** — the version-1 behavior; `tenant-id` overrides the name |
+| `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id |
+| `none` | deployed without a tenant and without prefixes — your identifiers have to be unique across modules |
+
+**Task definitions are NOT prefixed by this adapter**, deliberately: a Camunda 7 task definition is the expression
+text of the task (`camunda:expression`/`camunda:delegateExpression`) respectively the `camunda:formKey`, and it is
+resolved WITHIN the process by VanillaBP's EL resolver. Nothing subscribes to it engine-wide, so there is nothing to
+clash with. (Camunda 8 job types are the opposite case and are prefixed there.)
+
+Without a tenant the engine cannot answer which workflow module a running instance belongs to. The adapter therefore
+resolves it from the process definition key it registered while wiring — which keeps everything working that depends
+on it, including the live evaluation of workflow-aggregate attributes in BPMN expressions.

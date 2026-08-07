@@ -10,7 +10,8 @@ involved, and engine queries are immediately consistent.
 `ProcessService#startWorkflow(aggregate)` creates the process instance inside your transaction:
 
 - the workflow-aggregate ID becomes the Camunda **business key**,
-- the workflow module ID becomes the **tenant ID**,
+- the workflow module ID becomes the **tenant ID** — unless the
+  [name-clash-avoidance mode](Configuration#keeping-workflow-modules-apart) says otherwise,
 - the instance is committed or rolled back **together with the workflow aggregate**.
 
 Neither ghost workflows (started in the BPMS, aggregate rolled back) nor lost workflows (aggregate written, start

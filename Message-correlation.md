@@ -9,7 +9,10 @@ adds what Camunda 7 does with it.
 
 `ProcessService#correlateMessage(aggregate, messageName)` uses the engine's message-correlation API with
 
-- **tenant** = the workflow module ID, and
+- **tenant** = the workflow module ID (in the default
+  [name-clash-avoidance mode](Configuration#keeping-workflow-modules-apart); with `use-prefix` there is no tenant
+  and the **message name** carries the workflow module as prefix instead — transparently: you always pass the plain
+  name), and
 - **business key** = the workflow aggregate's ID.
 
 Nothing has to be modelled for this: a plain BPMN message catch event (intermediate catch event, message boundary
@@ -37,7 +40,8 @@ per element).
 ## Starting a workflow by message
 
 `startWorkflowByMessage(aggregate, messageName)` uses the engine's `correlateStartMessage()` against the BPMN
-message start event, with the aggregate's ID as the business key and the workflow module as tenant.
+message start event, with the aggregate's ID as the business key and the workflow module as tenant respectively as
+the message name's prefix.
 
 ## Idempotency
 
