@@ -75,3 +75,16 @@ The adapter currently has no task-scoped configuration keys; the
 [four-level configuration pattern](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#task-scoped-adapter-configuration)
 therefore does not apply to Camunda 7. Retry behavior is the engine's (job executor retries), configured on the
 engine respectively in the BPMN (`camunda:failedJobRetryTimeCycle`).
+
+## Sharing workflow-aggregate data
+
+This adapter runs the engine **embedded**: BPMN expressions are evaluated against the workflow aggregate ITSELF (the adapter's EL resolver reads it live). Nothing has to be handed over for the model to work, so the default of this adapter is: **nothing is shared**.
+
+What you DO share — by annotating the aggregate, an attribute or a getter with `@SyncWithBPMS` (see [workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)) — is written as **Camunda process variables for one purpose only: context information for operators** looking at a workflow in Cockpit. VanillaBP never reads those variables back; the aggregate stays the single source of truth.
+
+The variables are written when the workflow is started and refreshed when an asynchronous task is completed or canceled.
+
+**The one place variables ARE read** is `@TaskParam`: a parameter your `@WorkflowTask` method asks for is taken from the task's input mapping — that is the BPMN model deliberately handing something over, not a sync.
+
+Because expressions read the aggregate live, a gateway may use any attribute — also one which is not shared.
+
