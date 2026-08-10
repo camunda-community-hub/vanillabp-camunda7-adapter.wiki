@@ -10,7 +10,7 @@ involved, and engine queries are immediately consistent.
 `ProcessService#startWorkflow(aggregate)` creates the process instance inside your transaction:
 
 - the workflow-aggregate ID becomes the Camunda **business key**,
-- the workflow module ID becomes the **tenant ID** — unless the
+- the workflow module ID becomes the **tenant ID**, unless the
   [name-clash-avoidance mode](Configuration#keeping-workflow-modules-apart) says otherwise,
 - the instance is committed or rolled back **together with the workflow aggregate**.
 
@@ -25,12 +25,12 @@ they run within the caller's transaction. A rolled-back `completeTask` leaves th
 ## Exception: adapter ids with their OWN datasource
 
 An engine configured with [`data-source-name`](Configuration#several-engines-side-by-side) CANNOT join the
-caller's transaction — its commands commit on an adapter-internal transaction manager bound to that datasource.
+caller's transaction: its commands commit on an adapter-internal transaction manager bound to that datasource.
 For such an adapter id the adapter reports `needsTwoPhaseCommitForStartingWorkflows() == true` and every operation
 runs through VanillaBP's regular **two-phase** path:
 
-- *phase one* (inside your transaction) does nothing against the engine — a remote call here would reintroduce
-  ghost process instances on rollback;
+- *phase one* (inside your transaction) does nothing against the engine, because a remote call here would
+  reintroduce ghost process instances on rollback;
 - *phase two* (after your commit, dispatched via the phase-two outbox) executes idempotently: a start is skipped
   if a running instance with the same business key and tenant exists; correlations carry
   waiting-subscription / already-started pre-checks tolerating stale entries.
@@ -38,7 +38,7 @@ runs through VanillaBP's regular **two-phase** path:
 Like every outbox-based operation this keeps an **at-least-once residual window**. The in-transaction guarantee
 above applies ONLY to adapter ids sharing the application's datasource.
 
-This is acceptable for the migration scenario such ids exist for — there the OLD engine mostly *continues*
+This is acceptable for the migration scenario such ids exist for, where the OLD engine mostly *continues*
 existing instances rather than starting new ones. Note that an application using such an adapter id needs a
 phase-two outbox (provided out of the box by the VanillaBP platform integration for JPA/JDBC and MongoDB setups).
 

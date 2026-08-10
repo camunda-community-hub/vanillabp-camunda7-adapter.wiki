@@ -3,7 +3,7 @@
 The adapter is configured at VanillaBP's canonical per-adapter location
 `vanillabp.adapters.<id>.*`, where `<id>` is the id of the adapter instance (see
 [Configure the adapters](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#configure-the-adapters)).
-All keys below are optional — including `type`, as long as the adapter id IS the type (see
+All keys below are optional, including `type`, as long as the adapter id IS the type (see
 [Minimal configuration](Home#minimal-configuration)):
 
 ```yaml
@@ -33,17 +33,17 @@ vanillabp:
 | `type` | the adapter id | must be `camunda7`; may be omitted if the adapter id already IS `camunda7` |
 | `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually (e.g. Flyway/Liquibase) |
 | `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive` |
-| `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct — read the caveats below |
+| `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct. Read the caveats below |
 | `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). Ignored by `use-prefix`/`none`, which deploy without a tenant |
-| `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), e.g. `NEW_` or a schema prefix `MYSCHEMA.`. Lets two adapter ids share ONE datasource while running separate engines. The tables of each prefix have to exist — `database-schema-update` creates them, but a schema named in the prefix has to exist beforehand |
+| `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), e.g. `NEW_` or a schema prefix `MYSCHEMA.`. Lets two adapter ids share ONE datasource while running separate engines. The tables of each prefix have to exist: `database-schema-update` creates them, but a schema named in the prefix has to exist beforehand |
 
 ## Choosing the datasource
 
-The engine runs on the application's **default datasource** — that is the embedded-engine guarantee: engine state
+The engine runs on the application's **default datasource**. That is the embedded-engine guarantee: engine state
 commits and rolls back together with your business data, without any configuration.
 
 As soon as the application provides **more than one datasource**, VanillaBP does not guess (not even a `@Primary`
-bean decides it — an embedded engine writes its `ACT_*` tables into whatever database it gets): the boot fails
+bean decides it, since an embedded engine writes its `ACT_*` tables into whatever database it gets). The boot fails
 with a guiding message listing the available datasources, and `data-source-name` names the one to use.
 
 The application's default datasource has no name of its own, so it is named by the **reserved value `default`**:
@@ -58,22 +58,22 @@ vanillabp:
       data-source-name: legacy    # a second, application-provided datasource
 ```
 
-`default` keeps the embedded-engine guarantee (engine commands join the caller's transaction); any other name is a
-separate datasource — see the caveat below.
+`default` keeps the embedded-engine guarantee (engine commands join the caller's transaction). Any other name is a
+separate datasource, see the caveat below.
 
 ## Several engines side by side
 
-The same type may be configured under several ids (e.g. an old and a new Camunda 7 engine during a migration) —
+The same type may be configured under several ids (e.g. an old and a new Camunda 7 engine during a migration), and
 **each id gets its OWN embedded engine**, named `vanillabp-camunda7-<id>`. Two embedded engines must never share
 one database *and* table prefix (they would be the same engine state), so the ids have to be **distinguishable**:
 
 - an own datasource per id (`data-source-name`), or
-- one datasource and an own `table-prefix` per id — the migration setup on a single database.
+- one datasource and an own `table-prefix` per id, which is the migration setup on a single database.
 
 Ids which cannot be told apart fail the boot with a guiding message naming both remedies (the check runs through
 VanillaBP's adapter SPI, so every BPMS adapter is held to the same rule).
 
-Setting up datasources is deliberately the application's concern — **VanillaBP never builds its own pool**. The
+Setting up datasources is the application's concern on purpose: **VanillaBP never builds its own pool**. The
 key `data-source-name` is identical on both platforms, only what it references differs:
 
 ### Spring Boot
@@ -112,7 +112,7 @@ vanillabp:
 
 An unknown `data-source-name` and two adapter ids sharing one datasource fail the boot with guiding messages.
 
-**Caveat:** an engine on its own datasource cannot join the caller's transaction — see
+**Caveat:** an engine on its own datasource cannot join the caller's transaction, see
 [Transactional behavior](Transactional-behavior).
 
 ## Engine wiring
@@ -122,7 +122,7 @@ the Spring Boot 4.1 baseline VanillaBP Version 2 builds on) and not by Camunda's
 to older Quarkus releases). Per configured adapter id the engine:
 
 - uses the application's `DataSource` and transaction manager (Spring Boot: `PlatformTransactionManager`; Quarkus:
-  Agroal plus Narayana JTA), so engine commands join the caller's transaction — unless `data-source-name` points
+  Agroal plus Narayana JTA), so engine commands join the caller's transaction, unless `data-source-name` points
   it at its own datasource,
 - creates/upgrades its schema on boot (`database-schema-update`),
 - applies the default history time-to-live (`history-time-to-live`), and
@@ -134,7 +134,7 @@ to older Quarkus releases). Per configured adapter id the engine:
 
 On boot the adapter reads every executable BPMN process (`<bpmn:process isExecutable="true">`; a file may contain
 several) below each workflow module's configured `resources-location` and deploys them as a single Camunda
-deployment per module. Duplicate filtering is enabled — unchanged models are not redeployed on every boot.
+deployment per module. Duplicate filtering is enabled, so unchanged models are not redeployed on every boot.
 
 ## Keeping workflow modules apart
 
@@ -143,15 +143,15 @@ How the modules are kept apart is decided by the
 
 | Mode | Deployment |
 |---|---|
-| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID** — the version-1 behavior; `tenant-id` overrides the name |
+| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
 | `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id |
-| `none` | deployed without a tenant and without prefixes — your identifiers have to be unique across modules |
+| `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
 
-**Task definitions are NOT prefixed by this adapter**, deliberately: a Camunda 7 task definition is the expression
+**Task definitions are NOT prefixed by this adapter**, on purpose: a Camunda 7 task definition is the expression
 text of the task (`camunda:expression`/`camunda:delegateExpression`) respectively the `camunda:formKey`, and it is
 resolved WITHIN the process by VanillaBP's EL resolver. Nothing subscribes to it engine-wide, so there is nothing to
 clash with. (Camunda 8 job types are the opposite case and are prefixed there.)
 
 Without a tenant the engine cannot answer which workflow module a running instance belongs to. The adapter therefore
-resolves it from the process definition key it registered while wiring — which keeps everything working that depends
+resolves it from the process definition key it registered while wiring, which keeps everything working that depends
 on it, including the live evaluation of workflow-aggregate attributes in BPMN expressions.

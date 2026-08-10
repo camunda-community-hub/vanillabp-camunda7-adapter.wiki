@@ -11,17 +11,17 @@ adds what Camunda 7 does with it.
 
 - **tenant** = the workflow module ID (in the default
   [name-clash-avoidance mode](Configuration#keeping-workflow-modules-apart); with `use-prefix` there is no tenant
-  and the **message name** carries the workflow module as prefix instead — transparently: you always pass the plain
+  and the **message name** carries the workflow module as prefix instead, transparently: you always pass the plain
   name), and
 - **business key** = the workflow aggregate's ID.
 
 Nothing has to be modelled for this: a plain BPMN message catch event (intermediate catch event, message boundary
-event, receive task) carrying the message name is enough. **No variables are ever set** — the payload doctrine.
+event, receive task) carrying the message name is enough, and **no variables are ever set**.
 
 Because the engine is embedded, the correlation runs **entirely within the caller's transaction**: a rollback
 leaves the instance waiting, exactly as if nothing had happened. Adapter ids on their own datasource run the
-correlation two-phase through the outbox instead (with a waiting-subscription pre-check tolerating stale entries)
-— see [Transactional behavior](Transactional-behavior).
+correlation two-phase through the outbox instead (with a waiting-subscription pre-check tolerating stale entries),
+see [Transactional behavior](Transactional-behavior).
 
 ## Correlation ids
 
@@ -46,6 +46,6 @@ the message name's prefix.
 ## Idempotency
 
 Correlating within the caller's transaction is not subject to the at-least-once semantics of remote BPMS: the
-correlation happens once, together with your commit. The generic rule — no deduplication without a correlation id
-— still applies to the *business* level: the same message may legitimately arrive several times over an instance's
+correlation happens once, together with your commit. The generic rule (no deduplication without a correlation id)
+still applies on the *business* level: the same message may legitimately arrive several times over a workflow's
 lifetime.
