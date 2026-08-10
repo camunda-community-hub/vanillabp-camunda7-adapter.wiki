@@ -47,4 +47,13 @@ phase-two outbox (provided out of the box by the VanillaBP platform integration 
 Asynchronous continuations run on the engine's job executor (see
 [Engine wiring](Configuration#engine-wiring)). A job runs in its own transaction: the `@WorkflowTask` handler's
 business changes and the engine's state advance together, and a technical exception rolls both back so the job is
-retried.
+retried. A `TaskException` is no failure here: the aggregate changes commit with the engine's transaction, which
+also carries the routing through the error boundary event.
+
+Because the handler shares that transaction with the engine, a transaction annotation of your application in the
+handler's call chain takes the engine's transaction down with it. The job then fails and is retried until its
+retries are used up, and the incident recorded at the task reports a rolled-back transaction rather than the cause.
+VanillaBP therefore refuses to boot with such an annotation on a `@WorkflowTask` method and fails the task with a
+guiding message when the annotation sits on a bean the handler calls; see
+[Workflow tasks](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#your-own-transaction-annotation-breaks-this-contract)
+in the VanillaBP wiki.
