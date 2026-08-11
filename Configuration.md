@@ -143,9 +143,9 @@ How the modules are kept apart is decided by the
 
 | Mode | Deployment |
 |---|---|
-| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
+| `by-adapter` (this adapter's default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
 | `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id |
-| `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
+| `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules. The adapter logs a WARN per workflow module while this mode applies, naming the alternatives: a tenant, prefixes, or an engine per module (`data-source-name`, `table-prefix`) |
 
 **Task definitions are NOT prefixed by this adapter**, on purpose: a Camunda 7 task definition is the expression
 text of the task (`camunda:expression`/`camunda:delegateExpression`) respectively the `camunda:formKey`, and it is
