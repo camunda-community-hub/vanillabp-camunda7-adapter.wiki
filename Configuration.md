@@ -34,7 +34,8 @@ vanillabp:
 | `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually (e.g. Flyway/Liquibase) |
 | `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive` |
 | `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct. Read the caveats below |
-| `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). Ignored by `use-prefix`/`none`, which deploy without a tenant |
+| `accept-unscoped-identifiers` | `false` | states that your identifiers are unique across all workflow modules, which silences the WARN logged while the mode `none` applies (this adapter's default mode) |
+| `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). Configuring it while no level uses `by-adapter` fails the boot, because the deployment would ignore the name |
 | `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), e.g. `NEW_` or a schema prefix `MYSCHEMA.`. Lets two adapter ids share ONE datasource while running separate engines. The tables of each prefix have to exist: `database-schema-update` creates them, but a schema named in the prefix has to exist beforehand |
 
 ## Choosing the datasource
@@ -143,9 +144,39 @@ How the modules are kept apart is decided by the
 
 | Mode | Deployment |
 |---|---|
-| `by-adapter` (this adapter's default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
+| `by-adapter` | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
 | `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id |
-| `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules. The adapter logs a WARN per workflow module while this mode applies, naming the alternatives: a tenant, prefixes, or an engine per module (`data-source-name`, `table-prefix`) |
+| `none` (this adapter's default) | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
+
+The engine is multi-tenant out of the box, yet `none` is the default: keeping modules apart is possible in three
+ways here - a tenant, prefixed identifiers, or an engine of its own per module (`data-source-name` for a separate
+database, `table-prefix` for separate tables in a shared one) - and which one an application wants is not something
+to presume. While `none` applies, the adapter logs a WARN per workflow module naming exactly these options.
+**Upgrading from version 1?** Set `by-adapter`, otherwise the deployment lands in no tenant while your running
+workflows live in theirs.
+
+If the identifiers really are unique - the usual case for a single workflow module - say so once and the warning is
+gone (a DEBUG line remains):
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      accept-unscoped-identifiers: true   # yes: unique across all workflow modules
+```
+
+This is an acknowledgement, not a log-level setting: with a wrong one, two workflow modules address the very same
+process definitions and tasks and nothing says so any more.
+
+### What the engine says about a tenant
+
+Nothing, and that is worth knowing: Camunda 7 treats a tenant id as an **attribute** of the deployment and of the
+process definitions, instances and tasks below it. Any name is accepted, no tenant has to exist, and none is created.
+
+Registered tenants (`ACT_ID_TENANT`, written by `IdentityService#newTenant`) exist for tenant memberships and the
+authorizations built on them, and most applications have none. If yours registers tenants but not the one VanillaBP
+deploys into, the adapter WARNs: the deployment works, but nobody is authorized for those workflows. Applications
+without registered tenants never see that warning.
 
 **Task definitions are NOT prefixed by this adapter**, on purpose: a Camunda 7 task definition is the expression
 text of the task (`camunda:expression`/`camunda:delegateExpression`) respectively the `camunda:formKey`, and it is
