@@ -17,6 +17,7 @@ only adds what is Camunda 7 specific.
 1. [Message correlation](Message-correlation) — how messages reach a running workflow
 1. [Transactional behavior](Transactional-behavior) — the in-transaction guarantee and its exceptions
 1. [Viewing workflows](Viewing-workflows) — process definitions, BPMN XML and the execution history
+1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin) — Camunda's web applications at `/camunda` (Spring Boot)
 1. [Modelling BPMN for Camunda 7](#modelling-bpmn-for-camunda-7)
 
 ## Getting started
@@ -53,6 +54,9 @@ Both VanillaBP and the adapter are Quarkus extensions, so both have to be added 
 
 **JVM mode only — native images are not supported.** The engine stack (MyBatis, JUEL, scripting, reflective
 delegate instantiation) is reflection-heavy; Camunda never supported native images and neither do the forks.
+
+Camunda's web applications are not available here either: Cockpit, Tasklist and Admin are a servlet application
+built on Spring, so [they run on Spring Boot only](Cockpit-Tasklist-and-Admin).
 
 ### Minimal configuration
 
