@@ -129,3 +129,10 @@ Two consequences worth knowing:
 - Instances started by your application are skipped: they already carry a business key, and their aggregate exists.
 
 Since the engine does not tell a listener the timer's scheduled time, the aggregate's ID is derived from the moment the instance is created. That costs nothing here - a repeated notification cannot happen when both are written in one transaction.
+
+
+## Signals
+
+`ProcessService.sendSignal(name)` broadcasts through `RuntimeService.createSignalEvent` **inside the caller's transaction** - the embedded engine shares it, so a rollback takes the broadcast with it. The signal is scoped like every other identifier of the workflow module: sent for the module's tenant, or tenant-free where identifiers are prefixed.
+
+An engine on its own datasource cannot join the application's transaction; it broadcasts after the commit through the outbox, like a remote BPMS.
