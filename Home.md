@@ -118,3 +118,14 @@ of truth:
   field). No process variables have to be set.
 - **Messages** are correlated by the workflow aggregate's ID, see [Message correlation](Message-correlation).
 - **Input/output mappings** are only needed where a `@WorkflowTask` method declares a `@TaskParam`.
+
+## Workflows the engine starts itself
+
+A process with a **timer, signal or conditional start event** runs without anybody calling `startWorkflow`. VanillaBP attaches an execution listener to such a start event; it builds the [workflow aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Starting-workflows) and stores the aggregate's ID as the process instance's **business key**, which is how this adapter addresses workflows everywhere else.
+
+Two consequences worth knowing:
+
+- The listener runs inside the engine's own transaction, so the aggregate and the process instance commit together. A failure rolls both back and the engine retries the job.
+- Instances started by your application are skipped: they already carry a business key, and their aggregate exists.
+
+Since the engine does not tell a listener the timer's scheduled time, the aggregate's ID is derived from the moment the instance is created. That costs nothing here - a repeated notification cannot happen when both are written in one transaction.
