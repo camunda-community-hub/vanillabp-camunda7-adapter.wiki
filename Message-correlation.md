@@ -49,3 +49,27 @@ Correlating within the caller's transaction is not subject to the at-least-once 
 correlation happens once, together with your commit. The generic rule (no deduplication without a correlation id)
 still applies on the *business* level: the same message may legitimately arrive several times over a workflow's
 lifetime.
+
+## Pushing a changed aggregate
+
+`ProcessService#aggregateChanged(aggregate)` writes the values shared with the BPMS
+(`@SyncWithBPMS`) as process variables at the process instance,
+`aggregateChanged(aggregate, taskId)` writes them with `setVariablesLocal` at the parked
+execution of that task - the scope one instance of a multi-instance activity has of its own. Both run
+inside the caller's transaction (adapter ids on their own datasource go through the
+outbox instead, like correlation), so a rollback takes the write with it.
+
+**This is what makes conditional events usable on Camunda 7.** The engine evaluates the
+condition of a waiting conditional event (intermediate catch event, boundary event, event
+subprocess) when a variable of its scope changes - and nothing else. Since Camunda 7 reads
+the aggregate LIVE through VanillaBP's EL resolver, the condition itself may reference any
+attribute (`${readyToGo}`), shared or not; what it needs is the trigger.
+
+Because this adapter shares NOTHING unless the application opts in, a push whose shared
+values are empty would not be a change at all. VanillaBP then writes a technical variable
+`vanillabpAggregateChanged` holding the time of the push, purely so the change happens.
+You never read it, and where the application does share attributes it is not written.
+
+A workflow which is not (or no longer) active fails with a guiding
+`WorkflowNotFoundException` in phase one; a redelivered phase-two push of an
+already-finished workflow is logged and skipped, and a task gone by then likewise.
