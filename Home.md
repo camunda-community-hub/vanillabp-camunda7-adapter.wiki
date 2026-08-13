@@ -136,3 +136,10 @@ Since the engine does not tell a listener the timer's scheduled time, the aggreg
 `ProcessService.sendSignal(name)` broadcasts through `RuntimeService.createSignalEvent` **inside the caller's transaction** - the embedded engine shares it, so a rollback takes the broadcast with it. The signal is scoped like every other identifier of the workflow module: sent for the module's tenant, or tenant-free where identifiers are prefixed.
 
 An engine on its own datasource cannot join the application's transaction; it broadcasts after the commit through the outbox, like a remote BPMS.
+
+
+## Telling the application that a workflow ended
+
+Where a workflow service declares a `@WorkflowEnded` method, VanillaBP attaches an END execution listener to the PROCESS scope. It runs inside the engine's transaction, so the aggregate change of your method commits with the end of the instance.
+
+Camunda 7 can tell the two kinds apart: an execution carrying a delete reason was cancelled, deleted or terminated (`TERMINATED`), everything else reached an end event (`COMPLETED`, with the id of that end event). Processes without such a method get no listener.
