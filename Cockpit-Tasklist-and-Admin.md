@@ -1,9 +1,8 @@
 # Cockpit, Tasklist and Admin
 
 Camunda ships web applications for looking into a running engine: **Cockpit** shows instances and incidents,
-**Tasklist** the user tasks, **Admin** users and authorizations. They normally arrive with Camunda's own Spring
-Boot starter, which brings an engine along - and VanillaBP builds and owns the engines. An extra module bridges
-that:
+**Tasklist** the user tasks, **Admin** users and authorizations. An extra module serves them against the engines
+VanillaBP built:
 
 ```xml
 <dependency>
@@ -14,10 +13,10 @@ that:
 ```
 
 That is the entire setup. The applications are served at **`/camunda`**, and every engine VanillaBP built for a
-`camunda7` adapter id is offered there.
+`camunda7` adapter id is offered there. **Spring Boot only**, see [Deviations](Deviations#quarkus-no-cockpit-tasklist-and-admin).
 
-**Spring Boot only.** The web applications are a servlet application built on Spring; there is no Quarkus
-equivalent, and this module is not usable on Quarkus.
+Camunda's own engine auto-configuration is switched off by this module (`camunda.bpm.enabled` defaults to `false`
+here), because VanillaBP owns the engines. Setting the property to `true` fails the start with a message saying so.
 
 ## The engine name is part of the URL
 
@@ -28,7 +27,7 @@ http://localhost:8080/camunda/app/cockpit/vanillabp-camunda7-camunda7/
 ```
 
 Nobody has to type that. `/camunda` redirects into the right application of the right engine, and with several
-adapter ids all of them appear in the engine switcher of the web applications - which is what a
+adapter ids all of them appear in the engine switcher of the web applications, which is what a
 [BPMS migration](https://github.com/vanillabp/adapter-platform-integration/wiki/BPMS-migration) with two engines
 looks like from the outside.
 
@@ -54,7 +53,7 @@ is granted every permission on everything the engine knows. A startup line says 
 permissions should not be a surprise later.
 
 Leave `admin-user` out and this module creates nobody. That is the setup for an application which manages its own
-users - through Camunda's identity service, an LDAP plugin or a custom identity provider.
+users, through Camunda's identity service, an LDAP plugin or a custom identity provider.
 
 ## Configuration keys
 
@@ -68,18 +67,3 @@ All of them live under the adapter id, like every other setting of an adapter in
 | `vanillabp.adapters.<id>.webapps.admin-user.first-name`   | none       | Shown in the web applications                                          |
 | `vanillabp.adapters.<id>.webapps.admin-user.last-name`    | none       | Shown in the web applications                                          |
 | `vanillabp.adapters.<id>.webapps.admin-user.email`        | none       | Shown in the web applications                                          |
-
-## What this module does behind the scenes
-
-Two things, and both exist because the web applications were built for Camunda's own Spring Boot setup:
-
-1. **Camunda's engine auto-configuration is switched off** (`camunda.bpm.enabled` defaults to `false` here). It
-   builds a process engine unconditionally, so an application would run two engines on one datasource, and the
-   second one's job executor would acquire the jobs of the first. Setting the property to `true` fails the start
-   with a message saying this. The engine is configured at `vanillabp.adapters.<id>.*`, see
-   [Configuration](Configuration).
-2. **VanillaBP's engines are registered with the runtime container**, because that is where the web applications
-   look for engines rather than in the Spring context. When the application stops they are removed again.
-
-Neither is something an application has to know about, but both explain what happens if Camunda's own
-documentation is followed instead.
