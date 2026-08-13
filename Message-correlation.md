@@ -53,15 +53,24 @@ lifetime.
 ## Pushing a changed aggregate
 
 `ProcessService#aggregateChanged(aggregate)` writes the values shared with the BPMS
-(`@SyncWithBPMS`) as process variables at the process instance,
-`aggregateChanged(aggregate, taskId)` writes them with `setVariablesLocal` at the parked
-execution of that task - the scope one instance of a multi-instance activity has of its own. Both run
-inside the caller's transaction (adapter ids on their own datasource go through the
-outbox instead, like correlation), so a rollback takes the write with it.
+(`@SyncWithBPMS`) as process variables at the process instance.
+`aggregateChanged(aggregate, taskId)` writes them with `setVariablesLocal` at the
+execution of the scope that task RUNS in - the process, an embedded subprocess, or the
+one iteration of a multi-instance embedded subprocess. Both run inside the caller's
+transaction (adapter ids on their own datasource go through the outbox instead, like
+correlation), so a rollback takes the write with it.
+
+Camunda 7 gives an activity a scope of its own where the model asks for one: a task with
+a boundary event attached, or one instance of a multi-instance activity. The adapter walks
+around that scope, because variables written there serve the boundary events of that
+activity and vanish when it ends. It walks around the multi-instance BODY as well, whose
+variables all instances would share.
 
 **This is what makes conditional events usable on Camunda 7.** The engine evaluates the
 condition of a waiting conditional event (intermediate catch event, boundary event, event
-subprocess) when a variable of its scope changes - and nothing else. Since Camunda 7 reads
+subprocess) when a variable of its scope or of a parent scope changes - and nothing else.
+Writing at the scope the task runs in is therefore what reaches an event subprocess with a
+conditional start event sitting in that same scope. Since Camunda 7 reads
 the aggregate LIVE through VanillaBP's EL resolver, the condition itself may reference any
 attribute (`${readyToGo}`), shared or not; what it needs is the trigger.
 
