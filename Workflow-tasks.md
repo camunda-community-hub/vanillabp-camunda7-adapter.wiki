@@ -76,6 +76,24 @@ The adapter currently has no task-scoped configuration keys, so the
 therefore does not apply to Camunda 7. Retry behavior is the engine's (job executor retries), configured on the
 engine respectively in the BPMN (`camunda:failedJobRetryTimeCycle`).
 
+## Versions of a process
+
+Camunda 7 counts a process definition's version upwards per BPMN process id, and a running instance stays on the
+version it was started with. The adapter reports that version with every task, every user-task event, every start
+the engine performs on its own and every end of a workflow, so
+[`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
+and its siblings work here without any prerequisite.
+
+The version of a running execution is resolved ONCE per process definition id and then answered from memory: the
+engine delivers tasks inside its own transaction, so a repository query per task execution would be paid by every
+workflow.
+
+A boundary may also name the model's `camunda:versionTag`. Placing a tag in the deployment order needs the engine's
+definition query, which the adapter runs once per process while the application starts (right after the deployment,
+so a tag deployed by this very start is included) and again only for a version it has never seen - a version another
+node deployed during a rolling deployment. What the deployment itself reported costs no query at all: the deploy
+command names the version the engine assigned to every model, tag included.
+
 ## Sharing workflow-aggregate data
 
 This adapter runs the engine **embedded**: BPMN expressions are evaluated against the workflow aggregate ITSELF (the adapter's EL resolver reads it live). Nothing has to be handed over for the model to work, so the default of this adapter is: **nothing is shared**.
