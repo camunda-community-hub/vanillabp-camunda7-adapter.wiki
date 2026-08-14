@@ -81,6 +81,21 @@ idempotently and with the at-least-once residual window every outbox-based opera
 mode rather than a defect, and it is meant for the migration setup such ids exist for, where the old engine mostly
 continues workflows instead of starting them. An application using such an id needs a phase-two outbox.
 
+### Deliveries of tasks are not deduplicated, and need not be
+
+VanillaBP remembers task deliveries of remote BPMS so a repeated one does not run the `@WorkflowTask` method again
+([a repeated
+delivery](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)).
+On the default datasource Camunda 7 needs none of it: the handler runs INSIDE the engine's own transaction, so
+aggregate changes and engine state commit or roll back together, and a job the engine delivers again proves that
+nothing was committed. There is no result to remember, and the record would cost a store access per task.
+
+On an engine with its **own** datasource the two commits are no longer one, so the window a remote BPMS has exists
+here as well: the business data may be committed while the engine's transaction rolled back, and the retried job
+runs the handler once more. This adapter deliberately does not deduplicate that case - it would have to invent an
+identity for a delivery the engine does not name - so in that mode the older rule applies: key business decisions
+on the state of the workflow aggregate.
+
 ## Several engines side by side
 
 The same type may be configured under several ids (e.g. an old and a new Camunda 7 engine during a migration), and
