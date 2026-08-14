@@ -23,14 +23,6 @@ adapter ids apart by their datasource. Story 47 clarifies what Camunda supports 
 schema creation or a guiding startup check plus honest documentation.
 [Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#table-prefix)
 
-## A task wired by *Expression* is rejected only at runtime
-
-A task whose `@WorkflowTask` method declares `@TaskId` has to be wired by *Delegate expression*, and the adapter
-notices a task wired by *Expression* when that task executes, as an incident on a running workflow, although the
-wiring is known at deployment time. The message names the task, the process, the module and the remedy. Story 50
-moves the check into the deployment.
-[Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#asynchronous-task-wiring-is-checked-at-runtime)
-
 ## New jobs wait for the next acquisition cycle
 
 A transaction creating an asynchronous continuation does not wake the job executor up, so the job waits for the

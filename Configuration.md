@@ -191,7 +191,7 @@ the model:
 | Element | What names the task definition | Notes |
 |---|---|---|
 | service, send, business-rule and script task | the **Expression** `${myTaskDefinition}` or the **Delegate expression** | the expression text is the `@WorkflowTask` method's task definition, which defaults to the method name |
-| a task whose method declares `@TaskId` | the **Delegate expression** `${myAsyncTask}` | an *Expression* task completes when the expression returns and could never stay open, see [Deviations](Deviations#a-task-wired-by-expression-is-rejected-only-at-runtime) |
+| a task whose method declares `@TaskId` | the **Delegate expression** `${myAsyncTask}` | an *Expression* task completes when the expression returns and could never stay open, so the application does not start: the message names the task, the process, the module and this remedy |
 | user task | the **`camunda:formKey`** | a matching `@WorkflowTask` method is an optional notification handler |
 | message catch event, message boundary event, receive task | the message name | nothing else has to be modelled: the adapter correlates by business key |
 | message start event | the message name | `startWorkflowByMessage` uses the engine's `correlateStartMessage()` |
