@@ -213,6 +213,19 @@ than process variables is the source of truth:
   [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
   may also name the model's `camunda:versionTag`.
 
+## The versions this engine still holds
+
+Camunda 7 can answer everything the [startup check of older versions](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#the-versions-your-bpms-still-holds)
+needs, with the engine at hand and no extra configuration: which versions of a process it
+holds, the model of each of them (through the repository service) and how many workflows
+still run on one (through the runtime service). Fading a version out with
+`vanillabp.adapters.<id>.outfaded-versions` therefore always knows what it leaves behind
+here.
+
+One consequence of the embedded engine is worth knowing: an engine which deploys nothing
+because your models did not change still reports the version it runs on, so the check runs
+on every start, not only on the one which changed a model.
+
 ## What reaches the engine
 
 Nothing, unless you ask for it. The engine reads the workflow aggregate live while evaluating expressions, so
