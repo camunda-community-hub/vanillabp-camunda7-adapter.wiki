@@ -52,6 +52,14 @@ task-scoped keys, so VanillaBP's
 [four-level configuration pattern](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#task-scoped-adapter-configuration)
 has nothing to resolve here.
 
+That also answers what happens when the aggregate cannot be saved because another branch of the workflow changed
+it meanwhile
+([two writers on one aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#two-writers-on-one-aggregate)):
+the job fails, the executor retries it as configured, and an incident is created once the attempts are used up.
+The embedded engine owns the transaction while it delivers a task, whichever datasource the adapter id runs on, so
+the conflict fails THAT transaction and VanillaBP never sees it: the guiding message the platform logs for a
+conflict in a transaction of its own stays out here, and Cockpit shows the incident instead.
+
 ## Choosing the datasource
 
 The engine runs on the application's **default datasource**. That is the embedded-engine guarantee: engine state
