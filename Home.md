@@ -1,14 +1,17 @@
 ## VanillaBP adapter for Camunda 7
 
 This adapter connects a [VanillaBP](https://www.vanillabp.io) business application to
-[Camunda 7](https://camunda.com/), the **embedded** workflow engine: it runs inside your application's JVM, on
-your application's database and within your application's transaction, which is the whole point of Camunda 7.
+[Camunda 7](https://camunda.com/), the **embedded** workflow engine: it runs inside your application's JVM and on
+your application's database. Tasks are delivered to your code inside the engine's own transaction; operations which
+progress a workflow run right after your transaction committed, so they can be repeated when they lose a
+concurrency conflict — see [Transactional behavior](Transactional-behavior).
 
 Everything not specific to Camunda 7 (workflow modules, workflow aggregates, the `@WorkflowTask` contract, BPMS
 migration, Spring Boot / Quarkus setup) is documented in the
 **[VanillaBP wiki](https://github.com/vanillabp/adapter-platform-integration/wiki)**. Read that first. This wiki
 only adds what a user of THIS adapter has to know:
 
+1. [Transactional behavior](Transactional-behavior)
 1. [Getting started](#getting-started)
 1. [Configuration](Configuration) — the adapter's keys, what your BPMN model has to look like and what reaches the engine
 1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin) — Camunda's web applications at `/camunda` (Spring Boot)

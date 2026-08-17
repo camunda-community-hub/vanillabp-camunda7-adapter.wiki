@@ -81,13 +81,16 @@ vanillabp:
       data-source-name: legacy    # a second, application-provided datasource
 ```
 
-`default` keeps the embedded-engine guarantee. Any other name is a separate datasource, and an engine there
-**cannot join your transaction**: its commands commit on an adapter-internal transaction manager, so VanillaBP
-runs every operation of that adapter id through its regular two-phase path plus the
+`default` lets the engine share the application's datasource, which is what makes task delivery run in one
+transaction with your business data. Any other name is a separate datasource, and an engine there **cannot join
+your transaction at all** — its commands commit on an adapter-internal transaction manager. For operations which
+progress a workflow the difference no longer matters: since story 63 every adapter id runs them after the commit,
+through the
 [phase-two outbox](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#configure-the-transaction-outbox),
-idempotently and with the at-least-once residual window every outbox-based operation has. That is a deliberate
-mode rather than a defect, and it is meant for the migration setup such ids exist for, where the old engine mostly
-continues workflows instead of starting them. An application using such an id needs a phase-two outbox.
+idempotently and with the at-least-once residual window every outbox-based operation has (see
+[Transactional behavior](Transactional-behavior)). What an own datasource still changes is the INBOUND direction:
+task delivery no longer shares the transaction with your business data, which the section below is about. Every
+Camunda 7 application needs a phase-two outbox.
 
 ### Deliveries of tasks are not deduplicated, and need not be
 
@@ -147,7 +150,7 @@ quarkus:
 vanillabp:
   adapters:
     c7:
-      type: camunda7     # runs on the default datasource (in-transaction guarantee)
+      type: camunda7     # runs on the default datasource (tasks delivered in your transaction)
     c7-legacy:
       type: camunda7
       data-source-name: legacy   # runs on its own schema
