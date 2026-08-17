@@ -86,6 +86,23 @@ documented on the [Configuration](Configuration) page.
 
 A `DataSource` and a transaction manager must be present: a Camunda 7 application always needs a database.
 
+## What the adapter changes in the BPMN it deploys
+
+The BPMN files you write are not what the engine gets: the adapter prepares them while deploying. Nothing of this
+changes the model in your repository.
+
+- **Listeners** are attached where VanillaBP needs to hear from the engine (task lifecycle, workflows started by the
+  engine itself, the end of a workflow).
+- **Identifiers are rewritten** when name-clash avoidance is set to `use-prefix` — process ids, message, signal, error
+  and escalation names, and the `calledElement` of a call activity so it still addresses the renamed process (see
+  [Configuration](Configuration)).
+- **A call activity passes the business key** on to the called process, where both processes work on the same
+  [workflow aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates). Camunda 7
+  does not do that on its own, and the business key is where this adapter keeps the aggregate's id — without it the
+  first task of the called process cannot find the aggregate. A call activity addressing a process by an expression
+  is left alone (the adapter cannot know what it will call), a called process with an aggregate of its own keeps its
+  own identity, and a `camunda:in businessKey` you modelled yourself always wins.
+
 ## Supported Camunda version
 
 This adapter pins Camunda **7.24.x**. Camunda 7.24 is the final feature release of Camunda 7 (October 2025, LTS);
