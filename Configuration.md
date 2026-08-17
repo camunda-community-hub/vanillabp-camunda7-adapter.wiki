@@ -239,24 +239,85 @@ on every start, not only on the one which changed a model.
 
 ## What reaches the engine
 
-Nothing, unless you ask for it. The engine reads the workflow aggregate live while evaluating expressions, so
-**this adapter shares nothing by default** and a gateway may use any attribute, shared or not.
+**Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares like every other BPMS: the values
+of your workflow aggregate are written as Camunda process variables, and the engine evaluates its expressions
+against those variables. Being embedded is no reason to do it differently - a model which reads something else
+works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent.
 
-What you DO share by annotating the aggregate, an attribute or a getter with `@SyncWithBPMS` (see
-[workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms))
-is written as Camunda process variables for one purpose: context for operators looking at a workflow in Cockpit.
-VanillaBP never reads those variables back.
+What is shared follows the platform's rules (see
+[workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)):
+an aggregate carrying no annotation shares every readable attribute, and an application which minimizes annotates.
+Readable means a getter: `getX()` with any return type, or `isX()` returning `boolean` - never a field without one.
+VanillaBP never reads the variables back; the aggregate stays the source of truth.
 
-They are written when the workflow is started and refreshed when an asynchronous task is completed or canceled,
-deliberately not after every `@WorkflowTask` method: an expression never depends on them. The operator context
-therefore shows the state of the last of those moments, and the aggregate shows the current one.
+The values are written at every point the adapter talks to the engine on your behalf: starting a workflow (also by
+message), **completing a `@WorkflowTask` method** - including the path a `TaskException` takes through an error
+boundary event - completing or cancelling an asynchronous task, completing or cancelling a user task, correlating a
+message, and `aggregateChanged`. The task completion is the one that matters most: a gateway right behind a service
+task decides on what that task just computed. A broadcast signal is the exception and carries nothing, because it
+reaches workflows of other aggregates.
+
+### Nested values and their serialization format
+
+A scalar becomes a scalar variable, so `${amount > 1000}` compares numbers and Cockpit shows a value. A NESTED
+value (an object or a collection) becomes an object variable, which is what lets an expression navigate it:
+`${order.customer.name}` works because the engine deserializes the variable before EL reads it.
+
+The format such a variable is stored in is yours to choose, and it needs a Camunda dataformat on the classpath -
+e.g. [camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream` or the SPIN JSON
+dataformat for `application/json`. Configure the format once and VanillaBP applies it to the engine
+(`defaultSerializationFormat`) as well as to the variables it writes:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      serialization-format: application/xstream
+  workflow-modules:
+    my-module:
+      adapters:
+        camunda7:
+          # a workflow module may deviate
+          serialization-format: application/json
+      workflows:
+        MyWorkflow:
+          adapters:
+            camunda7:
+              # and so may a single workflow
+              serialization-format: application/xstream
+```
+
+The dataformat's own settings stay where the dataformat documents them (camunda-xstream: `allowedTypes`,
+`converters`, `encoding`, ...); VanillaBP only names the format. **Register the dataformat's engine plugin as a
+bean** - the adapter applies every `ProcessEnginePlugin` bean of your application to the engines it builds, which
+is how a plugin reaches an embedded engine it does not create itself:
+
+```java
+@Configuration
+public class CamundaXStreamPluginConfiguration extends org.camunda.xstream.spring.PluginConfiguration {
+}
+```
+
+Without a configured format the engine falls back to Java serialization: unreadable in Cockpit, and the engine's
+database then depends on your class versions. VanillaBP says so once, the first time it writes such a value.
 
 `ProcessService#aggregateChanged(aggregate)` writes the shared values at the process instance,
 `aggregateChanged(aggregate, taskId)` at the scope the task runs in. **This is what makes conditional events
 usable on Camunda 7**, since the engine evaluates a waiting condition when a variable of its scope or of a parent
-scope changes. The condition itself may reference any attribute, shared or not, because the engine reads the
-aggregate live; what it needs is the trigger. Where your application shares nothing at all, VanillaBP writes a
-technical variable `vanillabpAggregateChanged` holding the time of the push, purely so that a change happens.
+scope changes. Where your aggregate shares nothing at all, VanillaBP writes a technical variable
+`vanillabpAggregateChanged` holding the time of the push, purely so that a change happens.
+
+### Migrating from an adapter which read the aggregate live
+
+Until VanillaBP 2.0 this adapter resolved expressions by reading the workflow aggregate directly, which is why
+workflows started with an older version carry no variables. Those workflows keep running: where the engine has no
+variable of that name, the adapter still reads the aggregate and logs once what it did, naming the attribute and
+the way out. **Version 2.1 removes that fallback.** Two things it also covers, both of which the sharing rules do
+not: an attribute readable only as a field, and an `isX()` method returning something other than `boolean`.
+
+While the application starts, the adapter reports every expression of your models which reads an attribute the
+aggregate does not share - element, expression, attribute and the fix. That report is the list of things to do
+before upgrading to 2.1; a model which reads only shared attributes produces nothing.
 
 The one place variables ARE read is `@TaskParam`: such a parameter is taken from the task's input mapping, which
 is the model handing something over on purpose.
