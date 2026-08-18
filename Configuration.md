@@ -39,7 +39,7 @@ vanillabp:
 | Key | Default | Description |
 |---|---|---|
 | `type` | the adapter id | must be `camunda7`; may be omitted if the adapter id already IS `camunda7` |
-| `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually (e.g. Flyway/Liquibase) |
+| `database-schema-update` | `true` | create/upgrade the engine schema (`ACT_*` tables) on boot; engine values apply (`true`, `false`, `create-drop`, …). Disable it if the schema is managed manually - see [Creating the engine tables yourself](#creating-the-engine-tables-yourself) |
 | `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive`. Once the engine cleaned an ended workflow up, viewing it raises the guiding `WorkflowNotFoundException` |
 | `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct. Read the caveats below |
 | `accept-unscoped-identifiers` | `false` | states that your identifiers are unique across all workflow modules, which silences the WARN logged while the mode `none` applies (this adapter's default mode) |
@@ -60,6 +60,30 @@ The embedded engine owns the transaction while it delivers a task, whichever dat
 the conflict fails THAT transaction and VanillaBP never sees it: the guiding message the platform logs for a
 conflict in a transaction of its own stays out here, and Cockpit shows the incident instead.
 
+
+### Creating the engine tables yourself
+
+An application whose schema is applied by Liquibase or Flyway sets `database-schema-update` to
+`false` - and then needs the statements. They come with the engine, not from VanillaBP, because the
+engine version decides what is correct:
+
+- **Liquibase:** `camunda-engine-<version>.jar` ships
+  `org/camunda/bpm/engine/db/liquibase/camunda-changelog.xml`, a baseline changeset plus one
+  changeset per engine upgrade, with the database chosen by a `dbms` property. Include it from the
+  classpath instead of copying it, and the next engine version brings its own upgrade changesets
+  along.
+- **Flyway:** the plain scripts sit next to it under `org/camunda/bpm/engine/db/create/`, one per
+  database and engine component. Apply them with a Flyway instance of its own (own history table),
+  the same way [VanillaBP's own tables](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#creating-the-tables-with-liquibase-or-flyway)
+  are applied.
+
+Two things this does not cover. The engine keeps its own version bookkeeping in `ACT_GE_SCHEMA_LOG`,
+which stays the engine's business. And with `table-prefix` neither artifact fits: Camunda's
+statements carry fixed table names, so a prefixed schema has to be produced by transforming them -
+see [Deviations](Deviations).
+
+The tables VanillaBP itself needs are a separate matter and documented in the
+[platform wiki](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#creating-the-tables-with-liquibase-or-flyway).
 ## Choosing the datasource
 
 The engine runs on the application's **default datasource**. That is the embedded-engine guarantee: engine state
