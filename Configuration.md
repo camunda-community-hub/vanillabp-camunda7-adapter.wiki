@@ -257,16 +257,27 @@ message, and `aggregateChanged`. The task completion is the one that matters mos
 task decides on what that task just computed. A broadcast signal is the exception and carries nothing, because it
 reaches workflows of other aggregates.
 
-### Nested values and their serialization format
+### Nested values, and why Java serialization is not an option
 
 A scalar becomes a scalar variable, so `${amount > 1000}` compares numbers and Cockpit shows a value. A NESTED
-value (an object or a collection) becomes an object variable, which is what lets an expression navigate it:
-`${order.customer.name}` works because the engine deserializes the variable before EL reads it.
+value - an object or a collection - becomes an object variable, and **an object variable is stored in whatever
+serialization format the engine is told to use**. Without a format that is Camunda's default, Java serialization,
+and that is a bad place to end up:
 
-The format such a variable is stored in is yours to choose, and it needs a Camunda dataformat on the classpath -
-e.g. [camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream` or the SPIN JSON
-dataformat for `application/json`. Configure the format once and VanillaBP applies it to the engine
-(`defaultSerializationFormat`) as well as to the variables it writes:
+- Cockpit shows a base64 blob instead of the data, so nobody operating the workflows can read what a decision was
+  made on;
+- the engine's database then holds serialized instances of YOUR classes. Rename an attribute, move a class, change
+  a `serialVersionUID` and the running workflows carry values the new code cannot read any more;
+- an expression navigating the value (`${order.customer.name}`) only works while the class in the database and the
+  class on the classpath still match.
+
+So configure a serialization format, and put a Camunda dataformat on the classpath which can provide it -
+e.g. [camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream` (XML, and the
+example used here) or the SPIN JSON dataformat for `application/json`. VanillaBP applies the format to the engine
+(`defaultSerializationFormat`) and to the variables it writes, and warns once when it writes a nested value while
+no format is configured.
+
+The format is resolved per workflow, then per workflow module, then per adapter:
 
 ```yaml
 vanillabp:
@@ -287,13 +298,13 @@ vanillabp:
               serialization-format: application/xstream
 ```
 
-A dataformat comes as a Camunda **engine plugin**, and an embedded engine VanillaBP builds has to be told about
-it. There are two ways in, and both work on Spring Boot and Quarkus.
+### Telling the engine about the dataformat
 
-**Configure the plugin per adapter id.** A section you name states the plugin's class and its own properties -
-and Camunda applies those properties, with the very code which reads the `<property>` elements of a
-`bpm-platform.xml`, so they are converted to the types the plugin declares. The keys are kebab-case, as everywhere
-in this configuration (`allowed-types` sets `allowedTypes`):
+A dataformat comes as a Camunda **engine plugin**, and an engine VanillaBP builds has to be told about it. Name
+the plugin's class and its properties per adapter id - Camunda applies those properties itself, with the very code
+which reads the `<property>` elements of a `bpm-platform.xml`, so they are converted to the types the plugin
+declares. The keys are kebab-case, as everywhere in this configuration (`allowed-types` sets `allowedTypes`), and
+which of them exist is the plugin's documentation:
 
 ```yaml
 vanillabp:
@@ -305,50 +316,29 @@ vanillabp:
           plugin-class: org.camunda.xstream.ProcessEnginePlugin
           properties:
             encoding: UTF-8
-            ignore-unknown-elements: true
-            allowed-types: my.project.**,other.project.**
+            allowed-types: my.project.**,other.project.**     # example, see below
 ```
 
-Being per adapter id, this is what a side-by-side migration needs: two embedded engines, each with the plugins its
-models require. A plugin configured here needs a public constructor without arguments; anything the configuration
-cannot express is a bean.
+Configure the plugin here rather than through whatever mechanism it brings along: this is the one place which
+works the same on Spring Boot and on Quarkus, and it is **per adapter id** - which a side-by-side migration needs,
+where two embedded engines each carry the plugins their models require.
 
-**Or contribute the plugin as a bean**, which suits a plugin that configures itself from your application's
-properties. Every `ProcessEnginePlugin` bean is applied to every engine this adapter builds. camunda-xstream
-brings such a configuration for Spring Boot:
+`allowed-types` is not decoration. XStream refuses to deserialize types it was not told about, so an expression
+reading a nested value fails until the aggregate's types are listed - full class names, type hierarchies (prefix
+`<`) or wildcards, as the plugin documents.
+
+A plugin needing more than a constructor without arguments is contributed as a bean instead: every
+`ProcessEnginePlugin` bean of the application is applied to every engine this adapter builds.
 
 ```java
-@Configuration
-public class CamundaXStreamPluginConfiguration extends org.camunda.xstream.spring.PluginConfiguration {
-}
-```
-
-```yaml
-camunda:
-  xstream-serialization:
-    encoding: UTF-8
-    allowed-types:
-      - my.project.**
-      - other.project.**
-```
-
-On Quarkus that Spring class does not apply - configure the plugin as shown above, or produce it yourself:
-
-```java
-@Produces
+@Produces                                   // Quarkus; a @Bean method on Spring Boot
 @Singleton
-ProcessEnginePlugin xstreamPlugin() {
+ProcessEnginePlugin somePlugin() {
 
-  final var plugin = new org.camunda.xstream.ProcessEnginePlugin();
-  plugin.setEncoding("UTF-8");
-  plugin.setAllowedTypes("my.project.**,other.project.**");
-  return plugin;
+  return new SomePlugin(somethingItNeeds);
 
 }
 ```
-
-Without a configured format the engine falls back to Java serialization: unreadable in Cockpit, and the engine's
-database then depends on your class versions. VanillaBP says so once, the first time it writes such a value.
 
 `ProcessService#aggregateChanged(aggregate)` writes the shared values at the process instance,
 `aggregateChanged(aggregate, taskId)` at the scope the task runs in. **This is what makes conditional events
