@@ -287,14 +287,63 @@ vanillabp:
               serialization-format: application/xstream
 ```
 
-The dataformat's own settings stay where the dataformat documents them (camunda-xstream: `allowedTypes`,
-`converters`, `encoding`, ...); VanillaBP only names the format. **Register the dataformat's engine plugin as a
-bean** - the adapter applies every `ProcessEnginePlugin` bean of your application to the engines it builds, which
-is how a plugin reaches an embedded engine it does not create itself:
+A dataformat comes as a Camunda **engine plugin**, and an embedded engine VanillaBP builds has to be told about
+it. There are two ways in, and both work on Spring Boot and Quarkus.
+
+**Configure the plugin per adapter id.** A section you name states the plugin's class and its own properties -
+and Camunda applies those properties, with the very code which reads the `<property>` elements of a
+`bpm-platform.xml`, so they are converted to the types the plugin declares. The keys are kebab-case, as everywhere
+in this configuration (`allowed-types` sets `allowedTypes`):
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      serialization-format: application/xstream
+      engine-plugins:
+        xstream:                                              # a name you choose
+          plugin-class: org.camunda.xstream.ProcessEnginePlugin
+          properties:
+            encoding: UTF-8
+            ignore-unknown-elements: true
+            allowed-types: my.project.**,other.project.**
+```
+
+Being per adapter id, this is what a side-by-side migration needs: two embedded engines, each with the plugins its
+models require. A plugin configured here needs a public constructor without arguments; anything the configuration
+cannot express is a bean.
+
+**Or contribute the plugin as a bean**, which suits a plugin that configures itself from your application's
+properties. Every `ProcessEnginePlugin` bean is applied to every engine this adapter builds. camunda-xstream
+brings such a configuration for Spring Boot:
 
 ```java
 @Configuration
 public class CamundaXStreamPluginConfiguration extends org.camunda.xstream.spring.PluginConfiguration {
+}
+```
+
+```yaml
+camunda:
+  xstream-serialization:
+    encoding: UTF-8
+    allowed-types:
+      - my.project.**
+      - other.project.**
+```
+
+On Quarkus that Spring class does not apply - configure the plugin as shown above, or produce it yourself:
+
+```java
+@Produces
+@Singleton
+ProcessEnginePlugin xstreamPlugin() {
+
+  final var plugin = new org.camunda.xstream.ProcessEnginePlugin();
+  plugin.setEncoding("UTF-8");
+  plugin.setAllowedTypes("my.project.**,other.project.**");
+  return plugin;
+
 }
 ```
 
