@@ -11,8 +11,8 @@ migration, Spring Boot / Quarkus setup) is documented in the
 **[VanillaBP wiki](https://github.com/vanillabp/adapter-platform-integration/wiki)**. Read that first. This wiki
 only adds what a user of THIS adapter has to know:
 
-1. [Transactional behavior](Transactional-behavior)
 1. [Getting started](#getting-started)
+1. [Transactional behavior](Transactional-behavior)
 1. [Configuration](Configuration) — the adapter's keys, what your BPMN model has to look like and what reaches the engine
 1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin) — Camunda's web applications at `/camunda` (Spring Boot)
 1. [Deviations](Deviations) — where this adapter does not deliver what VanillaBP promises
