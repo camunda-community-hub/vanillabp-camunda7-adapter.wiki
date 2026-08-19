@@ -37,6 +37,14 @@ definition the workflow runs on and a `null` element history, the SPI's document
 underlying BPMS". This follows your engine's history configuration and is resolved by raising it.
 [Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#viewing-workflows-story-26)
 
+## An overdue open task is only reported
+
+VanillaBP measures how long a task left open by a `@TaskId` handler has been waiting and says so once it passed
+`vanillabp.delivery.max-task-age`, see
+[an open task and how old it is](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#an-open-task-and-how-old-it-is).
+This engine holds such a task as a waiting execution rather than as a lock somebody renews, so there is nothing for
+the adapter to stop doing and no incident to raise instead: the report is all that happens here.
+
 ## Quarkus: JVM mode only
 
 The Quarkus extension does not support native images. The engine stack (MyBatis, JUEL, scripting, reflective
