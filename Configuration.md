@@ -61,6 +61,32 @@ the conflict fails THAT transaction and VanillaBP never sees it: the guiding mes
 conflict in a transaction of its own stays out here, and Cockpit shows the incident instead.
 
 
+### What a handler may assume about its thread
+
+Camunda 7 runs inside your application, and it delivers work in two ways. A workflow which a caller starts or
+continues runs in that caller's thread and in that caller's transaction, so the `@WorkflowTask` methods behind an
+asynchronous continuation are the engine's business rather than the caller's. Those are picked up by the engine's
+**job executor**, a pool of its own with three threads by default, and everything you should know about it:
+
+- a `@WorkflowTask` method occupies one job executor thread for as long as it runs, and blocking there delays the
+  timers, the asynchronous continuations and the retries of every workflow of that engine;
+- there is one such pool per adapter id, because each id runs its own embedded engine;
+- **jobs of ONE workflow instance do not run at the same time**, as long as you leave the engine's default alone:
+  Camunda 7 marks such a job exclusive (`camunda:exclusive`, `true` unless a model says otherwise), so a second
+  branch of the same instance waits instead of racing the first. That makes two writers on one workflow aggregate
+  rarer here than on a remote BPMS without making them impossible, since your own API calls write the aggregate
+  outside the engine's threads anyway;
+- the handler shares the engine's transaction, so it holds the database connection of that transaction while it
+  runs. Size the pool against the connection pool rather than against the CPU.
+
+The adapter does not expose the pool size as a property today. If you need to change it, say so and it becomes one;
+until then the engine's defaults apply.
+
+Camunda 8 answers this question differently, since its cluster hands work to polling workers outside your
+application. If you move between the two, read the same section of the
+[Camunda 8 wiki](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Home#what-a-handler-may-assume-about-its-thread)
+rather than assuming VanillaBP behaves the same everywhere.
+
 ### Creating the engine tables yourself
 
 An application whose schema is applied by Liquibase or Flyway sets `database-schema-update` to
