@@ -44,7 +44,7 @@ vanillabp:
 | `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct. Read the caveats below |
 | `accept-unscoped-identifiers` | `false` | states that your identifiers are unique across all workflow modules, which silences the WARN logged while the mode `none` applies (this adapter's default mode) |
 | `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). Configuring it while no level uses `by-adapter` fails the boot, because the deployment would ignore the name |
-| `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), meant to let two adapter ids share ONE datasource while running separate engines. **Does not work at the moment**, see [Deviations](Deviations#table-prefix-does-not-start-an-engine) |
+| `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), which lets two adapter ids share ONE datasource while running separate engines. The tables of the prefix have to exist and `database-schema-update` has to be `false` - Camunda does not create prefixed tables, see [One datasource, two engines](#one-datasource-two-engines) |
 
 Retries are the engine's business rather than the adapter's: the job executor retries a failed task three times by
 default, and `camunda:failedJobRetryTimeCycle` in the model configures it per task. The adapter contributes no
@@ -104,9 +104,9 @@ engine version decides what is correct:
   are applied.
 
 Two things this does not cover. The engine keeps its own version bookkeeping in `ACT_GE_SCHEMA_LOG`,
-which stays the engine's business. And with `table-prefix` neither artifact fits: Camunda's
+which stays the engine's business. And with `table-prefix` neither artifact fits as it is: Camunda's
 statements carry fixed table names, so a prefixed schema has to be produced by transforming them -
-see [Deviations](Deviations).
+see [One datasource, two engines](#one-datasource-two-engines).
 
 The tables VanillaBP itself needs are a separate matter and documented in the
 [platform wiki](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#creating-the-tables-with-liquibase-or-flyway).
@@ -178,8 +178,8 @@ The same type may be configured under several ids (e.g. an old and a new Camunda
 one database *and* table prefix (they would be the same engine state), so the ids have to be **distinguishable**:
 
 - an own datasource per id (`data-source-name`), or
-- one datasource and an own `table-prefix` per id, which
-  [does not work at the moment](Deviations#table-prefix-does-not-start-an-engine).
+- one datasource and an own `table-prefix` per id, which needs a prepared schema
+  ([One datasource, two engines](#one-datasource-two-engines)).
 
 Ids which cannot be told apart fail the boot with a guiding message naming both remedies.
 
@@ -221,6 +221,41 @@ vanillabp:
 ```
 
 An unknown `data-source-name` and two adapter ids sharing one datasource fail the boot with guiding messages.
+
+### One datasource, two engines
+
+`table-prefix` is the other way to tell two ids apart: it sets Camunda's `databaseTablePrefix`, and the engine
+then reads and writes `NEW_ACT_*` instead of `ACT_*` in the very same database. Everything the engine does at
+runtime honors the prefix. Creating the tables does not, and Camunda says so itself: with a prefix configured,
+`database-schema-update` creates the tables under their DEFAULT names, because the statements shipped with the
+engine carry those names in every dialect.
+
+So a prefixed id runs on a schema you brought:
+
+```yaml
+vanillabp:
+  adapters:
+    c7:
+      type: camunda7             # the engine of today, on ACT_*
+    c7-new:
+      type: camunda7
+      table-prefix: NEW_         # a second engine in the same database, on NEW_ACT_*
+      database-schema-update: false
+```
+
+The adapter asks about this while booting, before the engine exists. A prefix together with a creating
+`database-schema-update` ends the boot, and so does a prefix whose tables are missing - the message names the
+prefix, the datasource, the tables it looked for and the two ways on. Nothing is written to the shared database
+in the meantime.
+
+To produce the tables, take Camunda's own statements
+([Creating the engine tables yourself](#creating-the-engine-tables-yourself)) and rename the objects in them. Mind
+which `ACT_` names are objects: the tables are `ACT_GE_*`, `ACT_HI_*`, `ACT_RE_*`, `ACT_RU_*` and `ACT_ID_*`, the
+indexes and constraints are `ACT_IDX_*`, `ACT_FK_*` and `ACT_UNIQ_*`, while `ACT_ID_`, `ACT_INST_ID_`,
+`ACT_INST_STATE_`, `ACT_NAME_` and `ACT_TYPE_` are COLUMNS and keep their names. Renaming a column breaks the
+first query; leaving an index name alone makes it collide with the unprefixed engine next to it. Both show up
+only once something runs, which is why this belongs to whoever owns the schema - and why an id with a datasource
+of its own, where the engine does all of it, is the simpler setup wherever it is possible.
 
 ## Keeping workflow modules apart
 

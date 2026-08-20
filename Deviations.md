@@ -15,14 +15,6 @@ A service task wired by `camunda:topic` is not served: this adapter delivers tas
 execution, not through the external-task API. No timeline yet.
 [Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#task-processing-execution-model)
 
-## `table-prefix` does not start an engine
-
-An adapter id configured with `table-prefix` fails the boot: `database-schema-update` does not create the
-prefixed tables, and the engine's first query against them aborts the start. Until this is resolved, keep several
-adapter ids apart by their datasource. Story 47 clarifies what Camunda supports here and then delivers either the
-schema creation or a guiding startup check plus honest documentation.
-[Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#table-prefix)
-
 ## New jobs wait for the next acquisition cycle
 
 A transaction creating an asynchronous continuation does not wake the job executor up, so the job waits for the
