@@ -157,6 +157,20 @@ runs the handler once more. This adapter deliberately does not deduplicate that 
 identity for a delivery the engine does not name - so in that mode the older rule applies: key business decisions
 on the state of the workflow aggregate.
 
+### There is no `fetch-variables` here
+
+The Camunda 8 and Process-Engine-API adapters carry a `fetch-variables` property. It exists because a delivery
+from those engines TRAVELS: unless the adapter names the variables it needs, every job respectively every task
+subscription carries the whole variable scope of the process instance across the wire, which Camunda warns about
+in plain words. VanillaBP names them - the variable holding the workflow aggregate's id and whatever your
+`@TaskParam` parameters ask for - and the property is the way out for the rare case that list is not enough.
+
+Camunda 7 has nobody to name them to. The engine runs in your JVM, on your database, and it hands the adapter a
+`DelegateExecution` from which a `@TaskParam` is answered with `getVariableLocal(name)` while your method runs.
+The engine loads a variable instance when it is touched, so nothing is copied and nothing crosses a wire, and a
+shorter list would save exactly nothing. The property is therefore absent here rather than defaulted to
+something.
+
 ## Several engines side by side
 
 The same type may be configured under several ids (e.g. an old and a new Camunda 7 engine during a migration), and
