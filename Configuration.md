@@ -264,15 +264,15 @@ How the modules are kept apart is decided by the
 
 | Mode | Deployment |
 |---|---|
-| `by-adapter` | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
+| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
 | `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id. Task definitions are NOT prefixed: they are resolved within the process, so nothing subscribes to them engine-wide |
-| `none` (this adapter's default) | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
+| `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
 
-The engine is multi-tenant out of the box, yet `none` is the default: keeping modules apart is possible in three
-ways here, a tenant, prefixed identifiers, or an engine of its own per module, and which one an application wants
-is not something to presume. While `none` applies, the adapter logs a WARN per workflow module naming exactly
-these options. **Upgrading from version 1?** Set `by-adapter`, otherwise the deployment lands in no tenant while
-your running workflows live in theirs.
+`by-adapter` is the default because version 1 deployed every workflow module into a tenant named after it, so an
+application upgrading without touching its configuration finds its running workflows again. It costs nothing on this
+engine: a tenant id is an attribute of the deployment, so any name is accepted and nothing has to exist. Two other
+ways are open here, prefixed identifiers or an engine of its own per module (`data-source-name`, `table-prefix`), and
+while `none` applies the adapter logs a WARN per workflow module naming exactly these options.
 
 If the identifiers really are unique, the usual case for a single workflow module, say so once and the warning is
 gone (a DEBUG line remains):
