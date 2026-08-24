@@ -134,8 +134,7 @@ vanillabp:
 `default` lets the engine share the application's datasource, which is what makes task delivery run in one
 transaction with your business data. Any other name is a separate datasource, and an engine there **cannot join
 your transaction at all** — its commands commit on an adapter-internal transaction manager. For operations which
-progress a workflow the difference no longer matters: since story 63 every adapter id runs them after the commit,
-through the
+progress a workflow the difference no longer matters: every adapter id runs them after the commit, through the
 [phase-two outbox](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#configure-the-transaction-outbox),
 idempotently and with the at-least-once residual window every outbox-based operation has (see
 [Transactional behavior](Transactional-behavior)). What an own datasource still changes is the INBOUND direction:

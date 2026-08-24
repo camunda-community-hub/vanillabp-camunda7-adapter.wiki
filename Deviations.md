@@ -27,7 +27,7 @@ executor's regular acquisition instead of starting right after the commit, which
 An engine configured with history level `none` records no activities, so `getWorkflowHistory` reports the
 definition the workflow runs on and a `null` element history, the SPI's documented "not supported by the
 underlying BPMS". This follows your engine's history configuration and is resolved by raising it.
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#viewing-workflows-story-26)
+[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#viewing-workflows)
 
 ## An overdue open task is only reported
 
