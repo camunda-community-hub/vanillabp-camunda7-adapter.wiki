@@ -8,7 +8,7 @@ VanillaBP built:
 <dependency>
   <groupId>org.camunda.community.vanillabp</groupId>
   <artifactId>camunda7-adapter-spring-boot-webapps</artifactId>
-  <version>2.0.0-SNAPSHOT</version>
+  <version>2.0</version>
 </dependency>
 ```
 

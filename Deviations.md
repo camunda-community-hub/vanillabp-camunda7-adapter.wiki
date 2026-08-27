@@ -29,6 +29,16 @@ definition the workflow runs on and a `null` element history, the SPI's document
 underlying BPMS". This follows your engine's history configuration and is resolved by raising it.
 [Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#viewing-workflows)
 
+## A `@WorkflowTask` method matching no task is not reported
+
+VanillaBP validates the wiring in both directions while an application starts: every BPMN task needs a method, and
+every method needs a task of one of its BPMN processes
+([wiring validation](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#wiring-validation-at-startup)).
+On this adapter the second direction does not run, so a misspelled `taskDefinition` and a method left behind after a
+model change stay quiet until a workflow reaches the task, where they become an incident. The first direction runs
+here as everywhere, so a BPMN task without a method still ends the boot. A follow-up moves the check into the core,
+where every adapter gets it.
+
 ## An overdue open task is only reported
 
 VanillaBP measures how long a task left open by a `@TaskId` handler has been waiting and says so once it passed

@@ -19,6 +19,9 @@ only adds what a user of THIS adapter has to know:
 
 ## Getting started
 
+Every version below names a release line without a patch digit. Take the newest patch of that line, which
+[Maven Central](https://central.sonatype.com/search?q=vanillabp) lists.
+
 ### Spring Boot
 
 One dependency; it transitively pulls in the platform-neutral adapter core and the VanillaBP Spring Boot
@@ -28,7 +31,7 @@ integration:
 <dependency>
   <groupId>org.camunda.community.vanillabp</groupId>
   <artifactId>camunda7-adapter-spring-boot</artifactId>
-  <version>2.0.0-SNAPSHOT</version>
+  <version>2.0</version>
 </dependency>
 ```
 
@@ -40,12 +43,12 @@ Both VanillaBP and the adapter are Quarkus extensions, so both have to be added 
 <dependency>
   <groupId>io.vanillabp</groupId>
   <artifactId>vanillabp-quarkus-integration</artifactId>
-  <version>2.0.0-SNAPSHOT</version>
+  <version>2.0</version>
 </dependency>
 <dependency>
   <groupId>org.camunda.community.vanillabp</groupId>
   <artifactId>camunda7-adapter-quarkus</artifactId>
-  <version>2.0.0-SNAPSHOT</version>
+  <version>2.0</version>
 </dependency>
 ```
 
