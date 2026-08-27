@@ -56,3 +56,17 @@ data rolls back, a ghost progress. Through the outbox the operation is simply **
 The engine still **delivers** tasks inside its own transaction: your `@WorkflowTask` method, the aggregate it
 changes and the engine's state commit or roll back together, and a job the engine retries proves that nothing was
 committed. That is why this adapter deduplicates no deliveries, see [Configuration](Configuration).
+
+## What an engine on its own datasource changes here
+
+An engine configured with a [`data-source-name`](Configuration#choosing-the-datasource) of its own cannot join your
+transaction, so the sentence above stops holding for the inbound direction: your handler and its aggregate commit
+on your datasource while the engine's job commits on its own. A crash between the two leaves the aggregate changed
+and the job unfinished, so the engine delivers the task again and your handler runs a second time with whatever it
+committed the first time still there. That is at-least-once delivery without a delivery record to catch it: the
+adapter reports no delivery identity in this mode either, since a job id would only be unique per engine.
+
+So a handler behind an engine on its own datasource carries the same burden as one on a remote BPMS. Key its
+decisions on the state of the workflow aggregate, and where a side effect leaves your database - a mail, a payment
+- expect it to be repeated. This is the price of the mode, and it is the reason the shared datasource is the
+default.
