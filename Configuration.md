@@ -227,7 +227,7 @@ An unknown `data-source-name` and two adapter ids sharing one datasource fail th
 then reads and writes `NEW_ACT_*` instead of `ACT_*` in the very same database. Everything the engine does at
 runtime honors the prefix. Creating the tables does not, and Camunda says so itself: with a prefix configured,
 `database-schema-update` creates the tables under their DEFAULT names, because the statements shipped with the
-engine carry those names in every dialect.
+engine carry those names in every dialect. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#7-table-prefix-says-the-tables-are-already-there)
 
 So a prefixed id runs on a schema you brought:
 
@@ -259,7 +259,7 @@ of its own, where the engine does all of it, is the simpler setup wherever it is
 ## Keeping workflow modules apart
 
 How the modules are kept apart is decided by the
-[name-clash-avoidance mode](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided):
+[name-clash-avoidance mode](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided) [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#3-workflow-modules-are-kept-apart-by-scoping-the-identifiers):
 
 | Mode | Deployment |
 |---|---|
@@ -329,7 +329,7 @@ needs, with the engine at hand and no extra configuration: which versions of a p
 holds, the model of each of them (through the repository service) and how many workflows
 still run on one (through the runtime service). Fading a version out with
 `vanillabp.adapters.<id>.outfaded-versions` therefore always knows what it leaves behind
-here.
+here. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#10-a-start-asks-the-engine-for-numbers-and-asks-as-many-of-them-on-the-last-day-as-on-the-first)
 
 One consequence of the embedded engine is worth knowing: an engine which deploys nothing
 because your models did not change still reports the version it runs on, so the check runs
@@ -340,7 +340,7 @@ on every start, not only on the one which changed a model.
 **Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares like every other BPMS: the values
 of your workflow aggregate are written as Camunda process variables, and the engine evaluates its expressions
 against those variables. Being embedded is no reason to do it differently - a model which reads something else
-works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent.
+works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables)
 
 What is shared follows the platform's rules (see
 [workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)):
@@ -360,7 +360,7 @@ reaches workflows of other aggregates.
 A scalar becomes a scalar variable, so `${amount > 1000}` compares numbers and Cockpit shows a value. A NESTED
 value - an object or a collection - becomes an object variable, and **an object variable is stored in whatever
 serialization format the engine is told to use**. Without a format that is Camunda's default, Java serialization,
-and that is a bad place to end up:
+and that is a bad place to end up [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
 
 - Cockpit shows a base64 blob instead of the data, so nobody operating the workflows can read what a decision was
   made on;

@@ -10,7 +10,7 @@ An operation which progresses a workflow (starting it, completing or cancelling 
 broadcasting a signal, pushing the changed aggregate) is executed **after your transaction committed**, through
 VanillaBP's [phase-two outbox](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#configure-the-transaction-outbox).
 Your call writes the outbox entry in the same transaction as your business data, and the entry is dispatched right
-after the commit.
+after the commit. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#2-a-workflow-is-progressed-after-the-callers-commit)
 
 What your call still does immediately is **ask**: an embedded engine answers from your own transaction, exactly and
 for free. So these still fail where you made the call, not in a log file later:
@@ -55,7 +55,7 @@ data rolls back, a ghost progress. Through the outbox the operation is simply **
 
 The engine still **delivers** tasks inside its own transaction: your `@WorkflowTask` method, the aggregate it
 changes and the engine's state commit or roll back together, and a job the engine retries proves that nothing was
-committed. That is why this adapter deduplicates no deliveries, see [Configuration](Configuration).
+committed. That is why this adapter deduplicates no deliveries, see [Configuration](Configuration). [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#6-a-task-handler-runs-inside-the-engines-own-job-transaction)
 
 ## What an engine on its own datasource changes here
 

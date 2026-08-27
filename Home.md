@@ -95,7 +95,7 @@ A `DataSource` and a transaction manager must be present: a Camunda 7 applicatio
 ## What the adapter changes in the BPMN it deploys
 
 The BPMN files you write are not what the engine gets: the adapter prepares them while deploying. Nothing of this
-changes the model in your repository.
+changes the model in your repository. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#5-the-adapter-changes-the-bpmn-it-deploys-and-only-in-ways-the-models-author-can-predict)
 
 - **Listeners** are attached where VanillaBP needs to hear from the engine (task lifecycle, workflows started by the
   engine itself, the end of a workflow).
