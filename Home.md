@@ -17,6 +17,10 @@ only adds what a user of THIS adapter has to know:
 1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin) — Camunda's web applications at `/camunda` (Spring Boot)
 1. [Deviations](Deviations) — where this adapter does not deliver what VanillaBP promises
 
+**Coming from VanillaBP 1?** The keys of the version-1 Camunda 7 adapter and what they became are in the platform
+wiki, key by key, together with the behaviours which changed underneath:
+[Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1). This wiki describes version 2 and does not repeat the mapping.
+
 ## Getting started
 
 Every version below names a release line without a patch digit. Take the newest patch of that line, which

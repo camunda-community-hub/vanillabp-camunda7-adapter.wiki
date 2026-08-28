@@ -2,6 +2,9 @@
 
 Two things have to fit for this adapter: its properties and your BPMN model.
 
+Looking for a key you had in VanillaBP 1? It is not gone from the documentation, it lives in the migration guide of
+the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1#key-by-key).
+
 1. [The adapter's properties](#the-adapters-properties)
 1. [Choosing the datasource](#choosing-the-datasource)
 1. [Several engines side by side](#several-engines-side-by-side)
