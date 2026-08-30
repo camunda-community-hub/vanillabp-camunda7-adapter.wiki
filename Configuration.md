@@ -343,6 +343,56 @@ One consequence of the embedded engine is worth knowing: an engine which deploys
 because your models did not change still reports the version it runs on, so the check runs
 on every start, not only on the one which changed a model.
 
+### A suspended definition is still checked
+
+Deleting a process definition really removes it here, so the check stops reporting about it by
+itself. Suspending it does not. A suspended definition comes back the moment somebody resumes it,
+its workflows never went away, and a `@WorkflowTask` method missing for one of their tasks is still
+missing afterwards - so the check counts a suspended version like every other one, and no
+configuration key changes that. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#12-a-suspended-process-definition-counts-and-the-only-way-past-it-is-a-system-property)
+
+### The emergency exit `vanillabp.ignore-suspended-process-definitions`
+
+There is one situation the rule above does not fit: your application has to be up **now**, and the
+old version standing in its way is nobody's to clean up at this minute. Start it with
+
+```
+-Dvanillabp.ignore-suspended-process-definitions=true
+```
+
+or, equivalently, with the environment variable
+
+```
+VANILLABP_IGNORE_SUSPENDED_PROCESS_DEFINITIONS=true
+```
+
+and every suspended process definition drops out of the check. Where both are set the system
+property wins. Only the value `true` counts - upper and lower case do not matter, and any other
+value is reported and changes nothing.
+
+Why two ways in: a Quarkus native image does evaluate `-D` arguments on its command line, but it
+reads neither `JAVA_OPTS` nor `JAVA_TOOL_OPTIONS`, which is where a container usually carries them.
+Without the variable the switch would do nothing at all in a native image and say nothing about it
+either, and silence is the worst thing an emergency exit can do. In Kubernetes the variable also
+spares you a change to the start command.
+
+It is not a configuration property, and that is on purpose. A key in your `application.yaml` gets
+committed and is then set forever without anybody noticing it again, while this switch is meant to
+be the decision of one start, typed where it can be seen. The adapter reads it from neither
+Spring's environment nor Quarkus' config, and it is no part of the configuration surface documented
+above.
+
+Every start it is set for writes two warnings: one saying the exit was taken and what follows from
+it, one naming the versions it hid, so the list is still there for whoever cleans up later. Neither
+is remembered anywhere, which means both keep coming back until the switch is gone. And the thing
+it buys you time with is real: resume such a definition and its workflows walk into a task nobody
+serves, which you find out about as an incident on a live workflow. Take the switch back out once
+your application is up.
+
+The name has no adapter part and no adapter id in it, because it is meant to be found in a hurry
+rather than configured. An application with two Camunda 7 adapter ids cannot take the exit for one
+of them alone.
+
 ## What reaches the engine
 
 **Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares like every other BPMS: the values
