@@ -53,20 +53,53 @@ data rolls back, a ghost progress. Through the outbox the operation is simply **
 
 ## What did NOT change
 
-The engine still **delivers** tasks inside its own transaction: your `@WorkflowTask` method, the aggregate it
-changes and the engine's state commit or roll back together, and a job the engine retries proves that nothing was
-committed. That is why this adapter deduplicates no deliveries, see [Configuration](Configuration). [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#6-a-task-handler-runs-inside-the-engines-own-job-transaction)
+While the engine shares your datasource it still **delivers** tasks inside its own transaction: your
+`@WorkflowTask` method, the aggregate it changes and the engine's state commit or roll back together, and a job the
+engine retries proves that nothing was committed. That is why nothing is deduplicated there, see
+[Configuration](Configuration). [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#6-a-task-handler-runs-inside-the-engines-own-job-transaction)
 
 ## What an engine on its own datasource changes here
 
 An engine configured with a [`data-source-name`](Configuration#choosing-the-datasource) of its own cannot join your
-transaction, so the sentence above stops holding for the inbound direction: your handler and its aggregate commit
-on your datasource while the engine's job commits on its own. A crash between the two leaves the aggregate changed
-and the job unfinished, so the engine delivers the task again and your handler runs a second time with whatever it
-committed the first time still there. That is at-least-once delivery without a delivery record to catch it: the
-adapter reports no delivery identity in this mode either, since a job id would only be unique per engine.
+transaction, so the sentence above stops holding for the inbound direction. Your handler runs in a transaction
+VanillaBP opens on your datasource, and that one commits before the engine's job does. A crash in between leaves
+the aggregate changed and the job unfinished, so the engine hands the same job out again - the at-least-once
+delivery every remote BPMS has:
 
-So a handler behind an engine on its own datasource carries the same burden as one on a remote BPMS. Key its
-decisions on the state of the workflow aggregate, and where a side effect leaves your database - a mail, a payment
-- expect it to be repeated. This is the price of the mode, and it is the reason the shared datasource is the
-default.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant E as Engine (its own datasource)
+  participant V as VanillaBP
+  participant H as Your @WorkflowTask method
+  participant DB as Your datasource
+  E->>V: execute job 42
+  V->>DB: BEGIN
+  V->>H: invoke(aggregate)
+  V->>DB: save aggregate + record delivery 'job 42'
+  V->>DB: COMMIT
+  E--xE: the job transaction fails
+  E->>V: execute job 42 again
+  V->>DB: read the record of 'job 42'
+  V-->>E: the recorded outcome, your method is not entered again
+```
+
+Step 4 of the picture is what makes the difference. The adapter reports the id of the job as the identity of the
+delivery, the engine keeps that id while it decrements the job's retries, and the core writes the processed
+delivery down under it, in the very transaction which saves your aggregate. The repeated delivery finds that
+record, reports the outcome it holds, and your method stays untouched. Where no delivery log is available your
+application says so once while booting and names both ways out, a `TaskDeliveryLog` bean of your own or the switch
+turning deduplication off.
+
+### A user-task notification still runs again
+
+A user task gets no job for itself: one transaction creates every user task the token reaches, so the job would
+name several notifications and the second would read as a repetition of the first. What is unique per task is
+generated while the task is created and does not survive the rollback which produces the repetition. So a handler
+notified about a created or cancelled user task carries the repetition itself.
+
+### What happens outside your transaction stays yours
+
+A mail or a payment happens while the handler runs and before any record exists, so a second delivery of a handler
+which crashed halfway sends it again. Key such decisions on the state of the workflow
+aggregate. This is the price of the mode, and the reason the shared datasource is the default.

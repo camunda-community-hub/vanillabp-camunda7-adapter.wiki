@@ -2,9 +2,10 @@
 
 This adapter connects a [VanillaBP](https://www.vanillabp.io) business application to
 [Camunda 7](https://camunda.com/), the **embedded** workflow engine: it runs inside your application's JVM and on
-your application's database. Tasks are delivered to your code inside the engine's own transaction; operations which
-progress a workflow run right after your transaction committed, so they can be repeated when they lose a
-concurrency conflict — see [Transactional behavior](Transactional-behavior).
+your application's database. Tasks are delivered to your code inside the engine's own transaction, unless you give
+the engine a datasource of its own; operations which progress a workflow run right after your transaction
+committed, so they can be repeated when they lose a concurrency conflict — see
+[Transactional behavior](Transactional-behavior).
 
 Everything not specific to Camunda 7 (workflow modules, workflow aggregates, the `@WorkflowTask` contract, BPMS
 migration, Spring Boot / Quarkus setup) is documented in the

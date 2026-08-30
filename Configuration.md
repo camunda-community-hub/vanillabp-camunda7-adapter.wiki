@@ -144,20 +144,25 @@ idempotently and with the at-least-once residual window every outbox-based opera
 task delivery no longer shares the transaction with your business data, which the section below is about. Every
 Camunda 7 application needs a phase-two outbox.
 
-### Deliveries of tasks are not deduplicated, and need not be
+### Deliveries are deduplicated on an own datasource, and need not be on the default one
 
-VanillaBP remembers task deliveries of remote BPMS so a repeated one does not run the `@WorkflowTask` method again
+VanillaBP remembers task deliveries so a repeated one does not run the `@WorkflowTask` method again
 ([a repeated
 delivery](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)).
 On the default datasource Camunda 7 needs none of it: the handler runs INSIDE the engine's own transaction, so
 aggregate changes and engine state commit or roll back together, and a job the engine delivers again proves that
 nothing was committed. There is no result to remember, and the record would cost a store access per task.
 
-On an engine with its **own** datasource the two commits are no longer one, so the window a remote BPMS has exists
-here as well: the business data may be committed while the engine's transaction rolled back, and the retried job
-runs the handler once more. This adapter deliberately does not deduplicate that case - it would have to invent an
-identity for a delivery the engine does not name - so in that mode the older rule applies: key business decisions
-on the state of the workflow aggregate.
+On an engine with its **own** datasource the two commits are no longer one: your aggregate is committed before the
+engine's job is, and a job which fails afterwards is handed out again with that work in place. There the adapter
+names each delivery by the id of the job at hand and the core answers the repetition from its record, which is
+what the platform does for every remote BPMS. Two things stay yours in that mode, a user-task notification and
+everything a handler does outside its transaction; both are in
+[Transactional behavior](Transactional-behavior#what-an-engine-on-its-own-datasource-changes-here).
+
+You can switch the deduplication off per adapter id, workflow module, workflow or task with
+`vanillabp.adapters.<id>.deduplicate-deliveries: false`, which states that your handlers carry a repetition
+themselves. An application without a delivery log is told so once while booting, and behaves as it did before.
 
 ### There is no `fetch-variables` here
 
