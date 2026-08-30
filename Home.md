@@ -12,11 +12,20 @@ migration, Spring Boot / Quarkus setup) is documented in the
 **[VanillaBP wiki](https://github.com/vanillabp/adapter-platform-integration/wiki)**. Read that first. This wiki
 only adds what a user of THIS adapter has to know:
 
-1. [Getting started](#getting-started)
-1. [Transactional behavior](Transactional-behavior)
-1. [Configuration](Configuration) — the adapter's keys, what your BPMN model has to look like and what reaches the engine
-1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin) — Camunda's web applications at `/camunda` (Spring Boot)
-1. [Deviations](Deviations) — where this adapter does not deliver what VanillaBP promises
+1. [Getting started](#getting-started)<br>
+   The one dependency per platform, and the smallest configuration which runs.
+1. [Transactional behavior](Transactional-behavior)<br>
+   Which operations run after your transaction committed, and what still answers inside it.
+1. [Configuration](Configuration)<br>
+   The adapter's keys, what your BPMN model has to look like and what reaches the engine.
+1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin)<br>
+   Camunda's web applications at `/camunda`, on Spring Boot.
+1. [Deviations](Deviations)<br>
+   Where this adapter does not deliver what VanillaBP promises.
+1. [What the adapter changes in the BPMN it deploys](#what-the-adapter-changes-in-the-bpmn-it-deploys)<br>
+   The listeners, the rewritten identifiers and the business key a call activity passes on.
+1. [Supported Camunda version](#supported-camunda-version)<br>
+   Which Camunda 7 this adapter pins, and what its end-of-life means for you.
 
 **Coming from VanillaBP 1?** The keys of the version-1 Camunda 7 adapter and what they became are in the platform
 wiki, key by key, together with the behaviours which changed underneath:

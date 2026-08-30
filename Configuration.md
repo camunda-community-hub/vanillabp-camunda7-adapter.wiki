@@ -1,16 +1,25 @@
-# Configuration
-
-Two things have to fit for this adapter: its properties and your BPMN model.
+Two things have to fit for this adapter: its properties and your BPMN model. Every key below is optional,
+so an application which is happy with an engine on its own datasource and a tenant per workflow module
+needs nothing from this page beyond the [minimal configuration](Home#minimal-configuration) and the
+section about the BPMN model.
 
 Looking for a key you had in VanillaBP 1? It is not gone from the documentation, it lives in the migration guide of
 the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1#key-by-key).
 
-1. [The adapter's properties](#the-adapters-properties)
-1. [Choosing the datasource](#choosing-the-datasource)
-1. [Several engines side by side](#several-engines-side-by-side)
-1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)
-1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)
-1. [What reaches the engine](#what-reaches-the-engine)
+1. [The adapter's properties](#the-adapters-properties)<br>
+   Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, and creating the engine tables yourself.
+1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)<br>
+   What your model has to carry so this engine wires it, and what the adapter puts in for you.
+1. [What reaches the engine](#what-reaches-the-engine)<br>
+   The shared values as process variables, nested values, and the dataformat the engine needs for them.
+1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
+   What the three name-clash-avoidance modes deploy on Camunda 7, and what this engine asks for in return.
+1. [Choosing the datasource](#choosing-the-datasource)<br>
+   Which datasource the engine runs on, and what an own one changes about deduplicating deliveries.
+1. [Several engines side by side](#several-engines-side-by-side)<br>
+   Two adapter ids of this type in one application, per platform, and the case where they share one datasource.
+1. [The versions this engine still holds](#the-versions-this-engine-still-holds)<br>
+   What the boot asks about older process versions, and how to stop it asking about the ones you retired.
 
 ## The adapter's properties
 
@@ -113,6 +122,197 @@ see [One datasource, two engines](#one-datasource-two-engines).
 
 The tables VanillaBP itself needs are a separate matter and documented in the
 [platform wiki](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#creating-the-tables-with-liquibase-or-flyway).
+
+## The BPMN model for Camunda 7
+
+Model with the [Camunda Modeler](https://camunda.com/download/modeler/) (Camunda 7 / *Platform* diagrams). The
+BPMN elements and attributes Camunda 7 supports are documented in the
+[Camunda 7 BPMN 2.0 reference](https://docs.camunda.org/manual/7.24/reference/bpmn20/). What VanillaBP expects of
+the model:
+
+| Element | What names the task definition | Notes |
+|---|---|---|
+| service, send, business-rule and script task | the **Expression** `${myTaskDefinition}` or the **Delegate expression** | the expression text is the `@WorkflowTask` method's task definition, which defaults to the method name |
+| a task whose method declares `@TaskId` | the **Delegate expression** `${myAsyncTask}` | an *Expression* task completes when the expression returns and could never stay open, so the application does not start: the message names the task, the process, the module and this remedy |
+| user task | the **`camunda:formKey`** | a matching `@WorkflowTask` method is an optional notification handler |
+| message catch event, message boundary event, receive task | the message name | nothing else has to be modelled: the adapter correlates by business key |
+| message start event | the message name | `startWorkflowByMessage` uses the engine's `correlateStartMessage()` |
+
+Beyond that the model needs less than a Camunda application usually carries, because the workflow aggregate rather
+than process variables is the source of truth:
+
+- **Expressions** in gateway conditions, timer definitions and multi-instance collections (`${riskAcceptable}`,
+  `${items}`) resolve against the workflow aggregate identified by the business key (getter, then boolean getter,
+  then field). Spring beans stay resolvable on Spring Boot. No process variables have to be set for them.
+- **Input/output mappings** are only needed where a `@WorkflowTask` method declares a `@TaskParam`.
+- **Correlation ids** ([`correlateMessage(aggregate, messageName, correlationId)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Message-correlation#correlation-ids-several-occurrences-of-the-same-message))
+  are matched by the version-1 local-variable convention: the scope waiting for the message carries a LOCAL
+  variable named `<primary bpmnProcessId>-<messageName>` holding the expected id, typically set at the
+  multi-instance body which creates one catch event per element. Only executions whose variable matches receive
+  the message.
+- **Versions** work without a prerequisite: the engine counts them upwards per process id and reports the version
+  with every delivery, and a boundary of
+  [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
+  may also name the model's `camunda:versionTag`.
+
+## What reaches the engine
+
+**Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares like every other BPMS: the values
+of your workflow aggregate are written as Camunda process variables, and the engine evaluates its expressions
+against those variables. Being embedded is no reason to do it differently - a model which reads something else
+works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables)
+
+What is shared follows the platform's rules (see
+[workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)):
+an aggregate carrying no annotation shares every readable attribute, and an application which minimizes annotates.
+Readable means a getter: `getX()` with any return type, or `isX()` returning `boolean` - never a field without one.
+VanillaBP never reads the variables back; the aggregate stays the source of truth.
+
+The values are written at every point the adapter talks to the engine on your behalf: starting a workflow (also by
+message), **completing a `@WorkflowTask` method** - including the path a `TaskException` takes through an error
+boundary event - completing or cancelling an asynchronous task, completing or cancelling a user task, correlating a
+message, and `aggregateChanged`. The task completion is the one that matters most: a gateway right behind a service
+task decides on what that task just computed. A broadcast signal is the exception and carries nothing, because it
+reaches workflows of other aggregates.
+
+### Nested values, and why Java serialization is not an option
+
+A scalar becomes a scalar variable, so `${amount > 1000}` compares numbers and Cockpit shows a value. A NESTED
+value - an object or a collection - becomes an object variable, and **an object variable is stored in whatever
+serialization format the engine is told to use**. Without a format that is Camunda's default, Java serialization,
+and that is a bad place to end up [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
+
+- Cockpit shows a base64 blob instead of the data, so nobody operating the workflows can read what a decision was
+  made on;
+- the engine's database then holds serialized instances of YOUR classes. Rename an attribute, move a class, change
+  a `serialVersionUID` and the running workflows carry values the new code cannot read any more;
+- an expression navigating the value (`${order.customer.name}`) only works while the class in the database and the
+  class on the classpath still match.
+
+So configure a serialization format, and put a Camunda dataformat on the classpath which can provide it -
+e.g. [camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream` (XML, and the
+example used here) or the SPIN JSON dataformat for `application/json`. VanillaBP applies the format to the engine
+(`defaultSerializationFormat`) and to the variables it writes, and warns once when it writes a nested value while
+no format is configured.
+
+The format is resolved per workflow, then per workflow module, then per adapter:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      serialization-format: application/xstream
+  workflow-modules:
+    my-module:
+      adapters:
+        camunda7:
+          # a workflow module may deviate
+          serialization-format: application/json
+      workflows:
+        MyWorkflow:
+          adapters:
+            camunda7:
+              # and so may a single workflow
+              serialization-format: application/xstream
+```
+
+### Telling the engine about the dataformat
+
+A dataformat comes as a Camunda **engine plugin**, and an engine VanillaBP builds has to be told about it. Name
+the plugin's class and its properties per adapter id - Camunda applies those properties itself, with the very code
+which reads the `<property>` elements of a `bpm-platform.xml`, so they are converted to the types the plugin
+declares. The keys are kebab-case, as everywhere in this configuration (`allowed-types` sets `allowedTypes`), and
+which of them exist is the plugin's documentation:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      serialization-format: application/xstream
+      engine-plugins:
+        xstream:                                              # a name you choose
+          plugin-class: org.camunda.xstream.ProcessEnginePlugin
+          properties:
+            encoding: UTF-8
+            allowed-types: my.project.**,other.project.**     # example, see below
+```
+
+Configure the plugin here rather than through whatever mechanism it brings along: this is the one place which
+works the same on Spring Boot and on Quarkus, and it is **per adapter id** - which a side-by-side migration needs,
+where two embedded engines each carry the plugins their models require.
+
+`allowed-types` is not decoration. XStream refuses to deserialize types it was not told about, so an expression
+reading a nested value fails until the aggregate's types are listed - full class names, type hierarchies (prefix
+`<`) or wildcards, as the plugin documents.
+
+A plugin needing more than a constructor without arguments is contributed as a bean instead: every
+`ProcessEnginePlugin` bean of the application is applied to every engine this adapter builds.
+
+```java
+@Produces                                   // Quarkus; a @Bean method on Spring Boot
+@Singleton
+ProcessEnginePlugin somePlugin() {
+
+  return new SomePlugin(somethingItNeeds);
+
+}
+```
+
+`ProcessService#aggregateChanged(aggregate)` writes the shared values at the process instance,
+`aggregateChanged(aggregate, taskId)` at the scope the task runs in. **This is what makes conditional events
+usable on Camunda 7**, since the engine evaluates a waiting condition when a variable of its scope or of a parent
+scope changes. Where your aggregate shares nothing at all, VanillaBP writes a technical variable
+`vanillabpAggregateChanged` holding the time of the push, purely so that a change happens.
+
+### Migrating from an adapter which read the aggregate live
+
+Until VanillaBP 2.0 this adapter resolved expressions by reading the workflow aggregate directly, which is why
+workflows started with an older version carry no variables. Those workflows keep running: where the engine has no
+variable of that name, the adapter still reads the aggregate and logs once what it did, naming the attribute and
+the way out. **Version 2.1 removes that fallback.** Two things it also covers, both of which the sharing rules do
+not: an attribute readable only as a field, and an `isX()` method returning something other than `boolean`.
+
+While the application starts, the adapter reports every expression of your models which reads an attribute the
+aggregate does not share - element, expression, attribute and the fix. That report is the list of things to do
+before upgrading to 2.1; a model which reads only shared attributes produces nothing.
+
+The one place variables ARE read is `@TaskParam`: such a parameter is taken from the task's input mapping, which
+is the model handing something over on purpose.
+
+## Keeping workflow modules apart
+
+How the modules are kept apart is decided by the
+[name-clash-avoidance mode](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided) [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#3-workflow-modules-are-kept-apart-by-scoping-the-identifiers):
+
+| Mode | Deployment |
+|---|---|
+| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
+| `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id. Task definitions are NOT prefixed: they are resolved within the process, so nothing subscribes to them engine-wide |
+| `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
+
+`by-adapter` is the default because version 1 deployed every workflow module into a tenant named after it, so an
+application upgrading without touching its configuration finds its running workflows again. It costs nothing on this
+engine: a tenant id is an attribute of the deployment, so any name is accepted and nothing has to exist. Two other
+ways are open here, prefixed identifiers or an engine of its own per module (`data-source-name`, `table-prefix`), and
+while `none` applies the adapter logs a WARN per workflow module naming exactly these options.
+
+If the identifiers really are unique, the usual case for a single workflow module, say so once and the warning is
+gone (a DEBUG line remains):
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      accept-unscoped-identifiers: true   # yes: unique across all workflow modules
+```
+
+This is an acknowledgement, not a log-level setting: with a wrong one, two workflow modules address the very same
+process definitions and tasks and nothing says so any more.
+
+A tenant does not have to exist in Camunda 7, it is an attribute of the deployment and of everything below it. But
+if your application registers tenants (`IdentityService#newTenant`) and the one VanillaBP deploys into is not among
+them, the adapter WARNs: the deployment works, and nobody is authorized for those workflows.
+
 ## Choosing the datasource
 
 The engine runs on the application's **default datasource**. That is the embedded-engine guarantee: engine state
@@ -264,72 +464,6 @@ first query; leaving an index name alone makes it collide with the unprefixed en
 only once something runs, which is why this belongs to whoever owns the schema - and why an id with a datasource
 of its own, where the engine does all of it, is the simpler setup wherever it is possible.
 
-## Keeping workflow modules apart
-
-How the modules are kept apart is decided by the
-[name-clash-avoidance mode](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided) [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#3-workflow-modules-are-kept-apart-by-scoping-the-identifiers):
-
-| Mode | Deployment |
-|---|---|
-| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
-| `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id. Task definitions are NOT prefixed: they are resolved within the process, so nothing subscribes to them engine-wide |
-| `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
-
-`by-adapter` is the default because version 1 deployed every workflow module into a tenant named after it, so an
-application upgrading without touching its configuration finds its running workflows again. It costs nothing on this
-engine: a tenant id is an attribute of the deployment, so any name is accepted and nothing has to exist. Two other
-ways are open here, prefixed identifiers or an engine of its own per module (`data-source-name`, `table-prefix`), and
-while `none` applies the adapter logs a WARN per workflow module naming exactly these options.
-
-If the identifiers really are unique, the usual case for a single workflow module, say so once and the warning is
-gone (a DEBUG line remains):
-
-```yaml
-vanillabp:
-  adapters:
-    camunda7:
-      accept-unscoped-identifiers: true   # yes: unique across all workflow modules
-```
-
-This is an acknowledgement, not a log-level setting: with a wrong one, two workflow modules address the very same
-process definitions and tasks and nothing says so any more.
-
-A tenant does not have to exist in Camunda 7, it is an attribute of the deployment and of everything below it. But
-if your application registers tenants (`IdentityService#newTenant`) and the one VanillaBP deploys into is not among
-them, the adapter WARNs: the deployment works, and nobody is authorized for those workflows.
-
-## The BPMN model for Camunda 7
-
-Model with the [Camunda Modeler](https://camunda.com/download/modeler/) (Camunda 7 / *Platform* diagrams). The
-BPMN elements and attributes Camunda 7 supports are documented in the
-[Camunda 7 BPMN 2.0 reference](https://docs.camunda.org/manual/7.24/reference/bpmn20/). What VanillaBP expects of
-the model:
-
-| Element | What names the task definition | Notes |
-|---|---|---|
-| service, send, business-rule and script task | the **Expression** `${myTaskDefinition}` or the **Delegate expression** | the expression text is the `@WorkflowTask` method's task definition, which defaults to the method name |
-| a task whose method declares `@TaskId` | the **Delegate expression** `${myAsyncTask}` | an *Expression* task completes when the expression returns and could never stay open, so the application does not start: the message names the task, the process, the module and this remedy |
-| user task | the **`camunda:formKey`** | a matching `@WorkflowTask` method is an optional notification handler |
-| message catch event, message boundary event, receive task | the message name | nothing else has to be modelled: the adapter correlates by business key |
-| message start event | the message name | `startWorkflowByMessage` uses the engine's `correlateStartMessage()` |
-
-Beyond that the model needs less than a Camunda application usually carries, because the workflow aggregate rather
-than process variables is the source of truth:
-
-- **Expressions** in gateway conditions, timer definitions and multi-instance collections (`${riskAcceptable}`,
-  `${items}`) resolve against the workflow aggregate identified by the business key (getter, then boolean getter,
-  then field). Spring beans stay resolvable on Spring Boot. No process variables have to be set for them.
-- **Input/output mappings** are only needed where a `@WorkflowTask` method declares a `@TaskParam`.
-- **Correlation ids** ([`correlateMessage(aggregate, messageName, correlationId)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Message-correlation#correlation-ids-several-occurrences-of-the-same-message))
-  are matched by the version-1 local-variable convention: the scope waiting for the message carries a LOCAL
-  variable named `<primary bpmnProcessId>-<messageName>` holding the expected id, typically set at the
-  multi-instance body which creates one catch event per element. Only executions whose variable matches receive
-  the message.
-- **Versions** work without a prerequisite: the engine counts them upwards per process id and reports the version
-  with every delivery, and a boundary of
-  [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
-  may also name the model's `camunda:versionTag`.
-
 ## The versions this engine still holds
 
 Camunda 7 can answer everything the [startup check of older versions](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#the-versions-your-bpms-still-holds)
@@ -392,127 +526,3 @@ your application is up.
 The name has no adapter part and no adapter id in it, because it is meant to be found in a hurry
 rather than configured. An application with two Camunda 7 adapter ids cannot take the exit for one
 of them alone.
-
-## What reaches the engine
-
-**Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares like every other BPMS: the values
-of your workflow aggregate are written as Camunda process variables, and the engine evaluates its expressions
-against those variables. Being embedded is no reason to do it differently - a model which reads something else
-works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables)
-
-What is shared follows the platform's rules (see
-[workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)):
-an aggregate carrying no annotation shares every readable attribute, and an application which minimizes annotates.
-Readable means a getter: `getX()` with any return type, or `isX()` returning `boolean` - never a field without one.
-VanillaBP never reads the variables back; the aggregate stays the source of truth.
-
-The values are written at every point the adapter talks to the engine on your behalf: starting a workflow (also by
-message), **completing a `@WorkflowTask` method** - including the path a `TaskException` takes through an error
-boundary event - completing or cancelling an asynchronous task, completing or cancelling a user task, correlating a
-message, and `aggregateChanged`. The task completion is the one that matters most: a gateway right behind a service
-task decides on what that task just computed. A broadcast signal is the exception and carries nothing, because it
-reaches workflows of other aggregates.
-
-### Nested values, and why Java serialization is not an option
-
-A scalar becomes a scalar variable, so `${amount > 1000}` compares numbers and Cockpit shows a value. A NESTED
-value - an object or a collection - becomes an object variable, and **an object variable is stored in whatever
-serialization format the engine is told to use**. Without a format that is Camunda's default, Java serialization,
-and that is a bad place to end up [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
-
-- Cockpit shows a base64 blob instead of the data, so nobody operating the workflows can read what a decision was
-  made on;
-- the engine's database then holds serialized instances of YOUR classes. Rename an attribute, move a class, change
-  a `serialVersionUID` and the running workflows carry values the new code cannot read any more;
-- an expression navigating the value (`${order.customer.name}`) only works while the class in the database and the
-  class on the classpath still match.
-
-So configure a serialization format, and put a Camunda dataformat on the classpath which can provide it -
-e.g. [camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream` (XML, and the
-example used here) or the SPIN JSON dataformat for `application/json`. VanillaBP applies the format to the engine
-(`defaultSerializationFormat`) and to the variables it writes, and warns once when it writes a nested value while
-no format is configured.
-
-The format is resolved per workflow, then per workflow module, then per adapter:
-
-```yaml
-vanillabp:
-  adapters:
-    camunda7:
-      serialization-format: application/xstream
-  workflow-modules:
-    my-module:
-      adapters:
-        camunda7:
-          # a workflow module may deviate
-          serialization-format: application/json
-      workflows:
-        MyWorkflow:
-          adapters:
-            camunda7:
-              # and so may a single workflow
-              serialization-format: application/xstream
-```
-
-### Telling the engine about the dataformat
-
-A dataformat comes as a Camunda **engine plugin**, and an engine VanillaBP builds has to be told about it. Name
-the plugin's class and its properties per adapter id - Camunda applies those properties itself, with the very code
-which reads the `<property>` elements of a `bpm-platform.xml`, so they are converted to the types the plugin
-declares. The keys are kebab-case, as everywhere in this configuration (`allowed-types` sets `allowedTypes`), and
-which of them exist is the plugin's documentation:
-
-```yaml
-vanillabp:
-  adapters:
-    camunda7:
-      serialization-format: application/xstream
-      engine-plugins:
-        xstream:                                              # a name you choose
-          plugin-class: org.camunda.xstream.ProcessEnginePlugin
-          properties:
-            encoding: UTF-8
-            allowed-types: my.project.**,other.project.**     # example, see below
-```
-
-Configure the plugin here rather than through whatever mechanism it brings along: this is the one place which
-works the same on Spring Boot and on Quarkus, and it is **per adapter id** - which a side-by-side migration needs,
-where two embedded engines each carry the plugins their models require.
-
-`allowed-types` is not decoration. XStream refuses to deserialize types it was not told about, so an expression
-reading a nested value fails until the aggregate's types are listed - full class names, type hierarchies (prefix
-`<`) or wildcards, as the plugin documents.
-
-A plugin needing more than a constructor without arguments is contributed as a bean instead: every
-`ProcessEnginePlugin` bean of the application is applied to every engine this adapter builds.
-
-```java
-@Produces                                   // Quarkus; a @Bean method on Spring Boot
-@Singleton
-ProcessEnginePlugin somePlugin() {
-
-  return new SomePlugin(somethingItNeeds);
-
-}
-```
-
-`ProcessService#aggregateChanged(aggregate)` writes the shared values at the process instance,
-`aggregateChanged(aggregate, taskId)` at the scope the task runs in. **This is what makes conditional events
-usable on Camunda 7**, since the engine evaluates a waiting condition when a variable of its scope or of a parent
-scope changes. Where your aggregate shares nothing at all, VanillaBP writes a technical variable
-`vanillabpAggregateChanged` holding the time of the push, purely so that a change happens.
-
-### Migrating from an adapter which read the aggregate live
-
-Until VanillaBP 2.0 this adapter resolved expressions by reading the workflow aggregate directly, which is why
-workflows started with an older version carry no variables. Those workflows keep running: where the engine has no
-variable of that name, the adapter still reads the aggregate and logs once what it did, naming the attribute and
-the way out. **Version 2.1 removes that fallback.** Two things it also covers, both of which the sharing rules do
-not: an attribute readable only as a field, and an `isX()` method returning something other than `boolean`.
-
-While the application starts, the adapter reports every expression of your models which reads an attribute the
-aggregate does not share - element, expression, attribute and the fix. That report is the list of things to do
-before upgrading to 2.1; a model which reads only shared attributes produces nothing.
-
-The one place variables ARE read is `@TaskParam`: such a parameter is taken from the task's input mapping, which
-is the model handing something over on purpose.

@@ -1,5 +1,3 @@
-# Cockpit, Tasklist and Admin
-
 Camunda ships web applications for looking into a running engine: **Cockpit** shows instances and incidents,
 **Tasklist** the user tasks, **Admin** users and authorizations. An extra module serves them against the engines
 VanillaBP built:
@@ -17,6 +15,13 @@ That is the entire setup. The applications are served at **`/camunda`**, and eve
 
 Camunda's own engine auto-configuration is switched off by this module (`camunda.bpm.enabled` defaults to `false`
 here), because VanillaBP owns the engines. Setting the property to `true` fails the start with a message saying so.
+
+1. [The engine name is part of the URL](#the-engine-name-is-part-of-the-url)<br>
+   Which engine a URL addresses when several adapter ids are configured.
+1. [Logging in](#logging-in)<br>
+   What the module does about users and authorizations, and what it leaves to you.
+1. [Configuration keys](#configuration-keys)<br>
+   The keys this module reads.
 
 ## The engine name is part of the URL
 

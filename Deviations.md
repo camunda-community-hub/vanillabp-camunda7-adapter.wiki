@@ -1,5 +1,3 @@
-# Deviations
-
 Where this adapter does not deliver what VanillaBP's platform-wide contract promises. Each entry names the gap and,
 where there is one, what will close it. The full explanation lives in the adapter's
 [`README.md`](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md), which is
@@ -8,6 +6,21 @@ linked per entry.
 Everything not listed here works as the [VanillaBP wiki](https://github.com/vanillabp/adapter-platform-integration/wiki)
 describes it. An engine on its own datasource is not a deviation but a documented mode, see
 [Configuration](Configuration#choosing-the-datasource).
+
+1. [External tasks are not supported](#external-tasks-are-not-supported)<br>
+   A service task wired by `camunda:topic` is not served.
+1. [New jobs wait for the next acquisition cycle](#new-jobs-wait-for-the-next-acquisition-cycle)<br>
+   An asynchronous continuation starts with the executor's next round rather than right after your commit.
+1. [No element history at history level `none`](#no-element-history-at-history-level-none)<br>
+   What a viewer gets from an engine which records no activities.
+1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)<br>
+   Which half of the wiring validation this engine cannot answer.
+1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)<br>
+   What `async-task-max-age-action` can and cannot do here.
+1. [Quarkus: JVM mode only](#quarkus-jvm-mode-only)<br>
+   Why there is no native image for this adapter, and that this will not change.
+1. [Quarkus: no Cockpit, Tasklist and Admin](#quarkus-no-cockpit-tasklist-and-admin)<br>
+   The web applications are served on Spring Boot only.
 
 ## External tasks are not supported
 

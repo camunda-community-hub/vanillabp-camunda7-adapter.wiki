@@ -1,8 +1,17 @@
-# Transactional behavior
-
 Camunda 7 runs inside your application's JVM and on your application's database. It would therefore be possible to
 let the engine do everything inside your transaction, and this adapter did that until it ran into the one thing
 that model cannot offer: **an operation which loses a concurrency conflict cannot be repeated.**
+
+1. [What happens when you call VanillaBP](#what-happens-when-you-call-vanillabp)<br>
+   Which operations run after your commit, and which ones still answer inside it.
+1. [Why it is worth the change](#why-it-is-worth-the-change)<br>
+   The concurrency conflict which cannot be repeated inside the caller's transaction.
+1. [What this means for you](#what-this-means-for-you)<br>
+   What your code has to expect from an operation which happens after the commit.
+1. [What did NOT change](#what-did-not-change)<br>
+   The parts of the old behaviour which are still exactly as they were.
+1. [What an engine on its own datasource changes here](#what-an-engine-on-its-own-datasource-changes-here)<br>
+   The second transaction that mode introduces, and what follows from it.
 
 ## What happens when you call VanillaBP
 
