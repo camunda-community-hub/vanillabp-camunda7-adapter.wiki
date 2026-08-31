@@ -27,6 +27,12 @@ only adds what a user of THIS adapter has to know:
 1. [Supported Camunda version](#supported-camunda-version)<br>
    Which Camunda 7 this adapter pins, and what its end-of-life means for you.
 
+**Two GitHub organisations?** This wiki lives at `camunda-community-hub/vanillabp-camunda7-adapter`, which is
+where a user of the adapter is sent. The source code of version 2 is still at
+[vanillabp/camunda7-adapter](https://github.com/vanillabp/camunda7-adapter), which is where the **(why)** links
+into `DECISIONS.md` point. It follows the wiki to the community hub once the release process for that
+organisation is set up, and the links move with it.
+
 **Coming from VanillaBP 1?** The keys of the version-1 Camunda 7 adapter and what they became are in the platform
 wiki, key by key, together with the behaviours which changed underneath:
 [Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1). This wiki describes version 2 and does not repeat the mapping.
