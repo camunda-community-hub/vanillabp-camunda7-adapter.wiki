@@ -149,7 +149,26 @@ than process variables is the source of truth:
   are matched by the version-1 local-variable convention: the scope waiting for the message carries a LOCAL
   variable named `<primary bpmnProcessId>-<messageName>` holding the expected id, typically set at the
   multi-instance body which creates one catch event per element. Only executions whose variable matches receive
-  the message.
+  the message.<br>
+  *Primary* is the word to read twice. The name is built from the workflow service's primary process, the one its
+  `bpmnProcess` names, and never from the process the catch event happens to sit in. A message caught inside a
+  called process therefore carries the id of the calling one:
+
+  ```java
+  @WorkflowService(
+      workflowAggregateClass = Order.class,
+      bpmnProcess = @BpmnProcess(bpmnProcessId = "OrderProcess"),
+      secondaryBpmnProcesses = @BpmnProcess(bpmnProcessId = "ShipmentProcess"))
+  ```
+
+  An event waiting in `ShipmentProcess` for the message `ParcelScanned` expects the local variable
+  `OrderProcess-ParcelScanned`. A modeller who reaches for `ShipmentProcess-ParcelScanned` writes a variable
+  nobody reads, and the correlation matches nothing without a word anywhere. Renaming the convention would be a
+  migration for every running workflow, so the name stays what version 1 made it and this paragraph is the
+  remedy.
+- **Correlating without an id** names only the business key, so every occurrence of that message name waiting in
+  the workflow is a candidate and the engine decides which of them receives the message. Where more than one can
+  wait at once, pass a correlation id rather than relying on that decision.
 - **Versions** work without a prerequisite: the engine counts them upwards per process id and reports the version
   with every delivery, and a boundary of
   [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
@@ -363,6 +382,13 @@ everything a handler does outside its transaction; both are in
 You can switch the deduplication off per adapter id, workflow module, workflow or task with
 `vanillabp.adapters.<id>.deduplicate-deliveries: false`, which states that your handlers carry a repetition
 themselves. An application without a delivery log is told so once while booting, and behaves as it did before.
+
+Those records live in your application's database, in `VANILLABP_TASK_DELIVERY` next to the workflow aggregates,
+which matters the day you replace that engine's schema while keeping the adapter id: job ids start over, so a
+record of the old schema can answer a delivery of the new one. What to do then is the same step every rebuilt
+backend needs, and it is written once on the platform wiki
+([replacing the backend of a BPMS](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)).
+On the default datasource nothing of this applies, because no record is written there in the first place.
 
 ### There is no `fetch-variables` here
 
