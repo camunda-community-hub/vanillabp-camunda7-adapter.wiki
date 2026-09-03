@@ -10,6 +10,8 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
    Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, and creating the engine tables yourself.
 1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)<br>
    What your model has to carry so this engine wires it, and what the adapter puts in for you.
+1. [Decision tables](#decision-tables)<br>
+   How a business rule task finds the decision your module brought, and what the result looks like to your code.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
    The shared values as process variables, nested values, and the dataformat the engine needs for them.
 1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
@@ -137,6 +139,7 @@ the model:
 | user task | the **`camunda:formKey`** | a matching `@WorkflowTask` method is an optional notification handler |
 | message catch event, message boundary event, receive task | the message name | nothing else has to be modelled: the adapter correlates by business key |
 | message start event | the message name | `startWorkflowByMessage` uses the engine's `correlateStartMessage()` |
+| business rule task calling a decision | **nothing** | it names a `camunda:decisionRef` instead, and the engine serves it: no `@WorkflowTask` method is expected, see [Decision tables](#decision-tables) |
 
 Beyond that the model needs less than a Camunda application usually carries, because the workflow aggregate rather
 than process variables is the source of truth:
@@ -173,6 +176,64 @@ than process variables is the source of truth:
   with every delivery, and a boundary of
   [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
   may also name the model's `camunda:versionTag`.
+
+## Decision tables
+
+Put the `.dmn` files of your workflow module next to its BPMN files, below
+`<module>/processes/<adapter id>`, and the boot deploys them with the processes: one Camunda deployment, one
+tenant, one version step for process and decision together. Nothing has to be deployed by hand, and no property
+switches it on.
+
+A business rule task then names the decision it calls:
+
+```xml
+<bpmn:businessRuleTask id="rate"
+    camunda:decisionRef="creditRating"
+    camunda:decisionRefBinding="deployment"
+    camunda:mapDecisionResult="singleEntry"
+    camunda:resultVariable="rating"/>
+```
+
+`decisionRefBinding="deployment"` is worth setting: it pins the task to the decision of the same deployment, which
+is the one your module just brought. The default `latest` works too and picks whatever the engine holds as newest.
+
+What comes back is a process variable like any other, so reading it in Java needs no DMN knowledge at all - an
+input mapping on the following task and a `@TaskParam` parameter:
+
+```xml
+<bpmn:serviceTask id="read" camunda:expression="${readTheRating}">
+  <bpmn:extensionElements>
+    <camunda:inputOutput>
+      <camunda:inputParameter name="rating">${rating}</camunda:inputParameter>
+    </camunda:inputOutput>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+```java
+@WorkflowTask(taskDefinition = "readTheRating")
+public void readTheRating(
+    final Order order,
+    @TaskParam("rating") final String rating) {
+
+  order.setRating(rating);
+
+}
+```
+
+Where the decision only steers the model, a gateway condition reads the variable and no Java code is involved.
+
+Two things to know about the task itself. A business rule task with a `decisionRef` expects NO `@WorkflowTask`
+method: the engine evaluates the decision, so the wiring validation leaves that task alone. A business rule task
+wired by an expression is an ordinary VanillaBP task and is validated like a service task.
+
+And under
+[`name-clash-avoidance: use-prefix`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided)
+the decision ids of your files are rewritten like the process ids, and the `camunda:decisionRef` of the tasks
+calling them is rewritten with them, so both sides keep naming the same decision. A `decisionRef` given as an
+expression stays untouched, and a task pointing at a decision your module does NOT deploy breaks under that mode:
+the reference is renamed here, the decision in the engine is not. Deploy the decision with the module, or stay
+with the tenant isolation of `by-adapter`.
 
 ## What reaches the engine
 
