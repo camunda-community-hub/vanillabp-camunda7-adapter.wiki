@@ -564,6 +564,32 @@ One consequence of the embedded engine is worth knowing: an engine which deploys
 because your models did not change still reports the version it runs on, so the check runs
 on every start, not only on the one which changed a model.
 
+### A process id you declare without a model
+
+Renaming a BPMN process leaves its old id in the engine, with every version ever deployed under it
+and with the workflows still running on them, and
+`@WorkflowService(secondaryBpmnProcesses = @BpmnProcess(bpmnProcessId = "<old id>"))` is how your
+application says that it answers for both names. On Camunda 7 that declaration is enough: while a
+workflow module starts processing, the adapter reads the model of every version the engine still
+holds under the declared id and wires its tasks, so the workflows on it reach the `@WorkflowTask`
+methods of your current application. The log of every start says which id was wired and how many
+versions it found.
+
+Reading the models is what makes this exact rather than approximate. A task wired by
+`camunda:expression` completes when your handler returns, one wired by
+`camunda:delegateExpression` can stay open for a `@TaskId` method, and only the model of that
+version says which of the two a task is.
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#13-the-workflows-of-a-renamed-process-are-served-from-the-models-the-engine-still-holds)
+
+Two things stay yours while the declaration stands. A version of the old id whose tasks your
+application no longer serves is reported by the check above, with the number of workflows it
+affects, and a method you keep for such a version needs a `version` range which covers it. And the
+engine has to still hold those definitions, which it does for as long as workflows run on them: an
+operator who deletes them takes the models with them. Nothing has to be configured for any of it,
+and it costs no query beyond the one the check runs anyway. The recipe for the whole rename,
+including how you learn that the last workflow of the old id has ended, is
+[Renaming a BPMN process](https://github.com/vanillabp/adapter-platform-integration/wiki/Renaming-a-BPMN-process).
+
 ### A suspended definition is still checked
 
 Deleting a process definition really removes it here, so the check stops reporting about it by
