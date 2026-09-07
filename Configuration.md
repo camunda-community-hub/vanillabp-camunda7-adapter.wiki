@@ -352,9 +352,32 @@ variable of that name, the adapter still reads the aggregate and logs once what 
 the way out. **Version 2.1 removes that fallback.** Two things it also covers, both of which the sharing rules do
 not: an attribute readable only as a field, and an `isX()` method returning something other than `boolean`.
 
-While the application starts, the adapter reports every expression of your models which reads an attribute the
-aggregate does not share - element, expression, attribute and the fix. That report is the list of things to do
-before upgrading to 2.1; a model which reads only shared attributes produces nothing.
+While the application starts, the adapter reports the expressions of your models which read a path the engine
+holds nothing at, one WARN each: the element, the expression, the segment the path stops at, what this engine will
+do with the resulting null and the fix. It reads the whole path, so `${order.customer.address.city}` is judged
+segment by segment rather than by its first name alone. A model which reads only shared values produces nothing, and no
+deployment ever fails over the check.
+
+The sentence about the outcome is the part worth reading, because the same null costs very different things here:
+
+| Where the expression sits | What this engine does with a null |
+|---|---|
+| a sequence flow condition, gateway with a default flow | the workflow quietly continues along the default flow |
+| a sequence flow condition, gateway without one | an incident, because no outgoing flow can be selected |
+| the condition of a **conditional event** | the condition is answered with false and the event waits for good, with no incident and no log line |
+| the completion condition of a multi-instance element | every instance runs and the element ends as if it had done its work |
+| a timer, a multi-instance cardinality or collection | an incident naming what the placement wanted instead |
+
+The conditional event is the reason this check reads a path at all. Camunda 7 evaluates such a condition through
+`tryEvaluate`, which answers false rather than failing, so a broken condition looks exactly like one which is not
+satisfied yet and the boot log is the only place it is ever mentioned.
+
+Where the check stops: it reads the DECLARED types of a path and says nothing wherever they cannot decide, so a
+`Map`, an interface, an abstract type or a collection without an element type. It judges no method call either, so
+`${order.getTotal()}` and `${order.status.name()}` are missing from the report although both stop working on 2.0.
+Those two are LOUD at runtime, an incident naming the expression and the class it looked at, which is why they are
+left to the engine. And the fallback is promised only where it exists: a top-level name is still answered from the
+live aggregate until 2.1, an expression reading past the first dot never was.
 
 The one place variables ARE read is `@TaskParam`: such a parameter is taken from the task's input mapping, which
 is the model handing something over on purpose.
