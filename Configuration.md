@@ -604,6 +604,21 @@ Reading the models is what makes this exact rather than approximate. A task wire
 version says which of the two a task is.
 [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#13-the-workflows-of-a-renamed-process-are-served-from-the-models-the-engine-still-holds)
 
+The engine also keeps STARTING workflows under the old id on its own: the timer of its latest
+version keeps firing, and its signal subscription keeps matching a broadcast. Those starts stay
+full VanillaBP workflows - `@WorkflowStartedByBpms` builds the aggregate (a signal start is told
+the plain signal name, read from the engine's own copy of the model), the task after the start
+event runs, and the end reaches `@WorkflowEnded`. If firing on is not what you want after the
+rename, remove the timer respectively signal start from the model and deploy that under the old
+id once, which is the same move the recipe below uses to end the rename.
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#15-a-check-reads-the-engines-models-without-asking-who-deployed-them)
+
+What such a version carries and VanillaBP cannot read costs a warning, never the start of your
+application: an old version wired by `camunda:topic`, or by an expression VanillaBP does not
+understand, is named together with what a workflow on it runs into, and the other versions are
+wired regardless. The refusal you know from deploying such a model stays - it judges what you
+can still change.
+
 Two things stay yours while the declaration stands. A version of the old id whose tasks your
 application no longer serves is reported by the check above, with the number of workflows it
 affects, and a method you keep for such a version needs a `version` range which covers it. And the

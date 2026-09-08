@@ -18,8 +18,10 @@ describes it. An engine on its own datasource is not a deviation but a documente
 ## External tasks are not supported
 
 A service task wired by `camunda:topic` is not served: this adapter delivers tasks through the engine's own
-execution, not through the external-task API. No timeline yet.
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#task-processing-execution-model)
+execution, not through the external-task API. No timeline yet. Deploying such a task is refused with a guiding
+message; meeting one in a version the engine ALREADY holds is a warning naming the version, because that model
+is only being read and nobody can change it any more.
+[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#external-tasks)
 
 ## New jobs wait for the next acquisition cycle
 
