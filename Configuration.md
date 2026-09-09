@@ -583,6 +583,11 @@ still run on one (through the runtime service). Fading a version out with
 `vanillabp.adapters.<id>.outfaded-versions` therefore always knows what it leaves behind
 here. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#10-a-start-asks-the-engine-for-numbers-and-asks-as-many-of-them-on-the-last-day-as-on-the-first)
 
+Reading those models is also what lets you be warned about an older version whose parallel
+branches write one workflow aggregate: a parallel gateway your newest model dropped keeps forking
+the workflows started before it, and those workflows run longest of all. You get one warning per
+BPMN process, and it names the version the elements sit in.
+
 One consequence of the embedded engine is worth knowing: an engine which deploys nothing
 because your models did not change still reports the version it runs on, so the check runs
 on every start, not only on the one which changed a model.
@@ -612,6 +617,15 @@ event runs, and the end reaches `@WorkflowEnded`. If firing on is not what you w
 rename, remove the timer respectively signal start from the model and deploy that under the old
 id once, which is the same move the recipe below uses to end the rename.
 [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#15-a-check-reads-the-engines-models-without-asking-who-deployed-them)
+
+Because the engine keeps starting them, VanillaBP also judges the `@WorkflowStartedByBpms`
+methods you keep for the declared id: the adapter reads the start events of every version the
+engine still holds under it, and you are told when a method names a start event none of those
+versions has. Nothing is deployed under that id, so nothing else could have told you, and the
+method would never run while the old timer fires every night. It is a warning, never a
+refused start: the models it was read from are ones nobody can change any more. A
+`@WorkflowEnded` method you kept for the old id is checked in the same place, so an adapter
+which cannot deliver the end of those workflows is named while the id is wired.
 
 What such a version carries and VanillaBP cannot read costs a warning, never the start of your
 application: an old version wired by `camunda:topic`, or by an expression VanillaBP does not
