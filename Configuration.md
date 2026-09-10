@@ -13,7 +13,8 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
 1. [Decision tables](#decision-tables)<br>
    How a business rule task finds the decision your module brought, and what the result looks like to your code.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
-   The shared values as process variables, nested values, and the dataformat the engine needs for them.
+   The shared values as process variables, the values this engine has no type for, and the dataformat it needs
+   for them.
 1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
    What the three name-clash-avoidance modes deploy on Camunda 7, and what this engine asks for in return.
 1. [Choosing the datasource](#choosing-the-datasource)<br>
@@ -257,10 +258,18 @@ reaches workflows of other aggregates.
 
 ### Nested values, and why Java serialization is not an option
 
-A scalar becomes a scalar variable, so `${amount > 1000}` compares numbers and Cockpit shows a value. A NESTED
-value - an object or a collection - becomes an object variable, and **an object variable is stored in whatever
-serialization format the engine is told to use**. Without a format that is Camunda's default, Java serialization,
-and that is a bad place to end up [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
+Camunda 7 stores a short, an integer, a long, a double, a boolean, a string, a date and bytes as themselves, so
+`${amount > 1000}` compares numbers and Cockpit shows a value. A `Character` is written as a string, which EL
+compares to `'A'` and to `"A"` alike.
+
+Everything else becomes an object variable, and **an object variable is stored in whatever serialization format the
+engine is told to use**. Two kinds of value end up there. One is a NESTED value, an object or a collection. The
+other is a number this engine has no type for: a `BigDecimal`, a `BigInteger` or a `Float`. Those keep their class
+rather than being widened to a double, which is the value your code holds and the value VanillaBP 1 gave your
+models [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#16-a-number-the-engine-has-no-variable-type-for-keeps-its-class).
+
+Without a format the engine falls back to its own default, Java serialization, and that is a bad place to end up
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
 
 - Cockpit shows a base64 blob instead of the data, so nobody operating the workflows can read what a decision was
   made on;
@@ -269,11 +278,36 @@ and that is a bad place to end up [(why)](https://github.com/vanillabp/camunda7-
 - an expression navigating the value (`${order.customer.name}`) only works while the class in the database and the
   class on the classpath still match.
 
-So configure a serialization format, and put a Camunda dataformat on the classpath which can provide it -
-e.g. [camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream` (XML, and the
-example used here) or the SPIN JSON dataformat for `application/json`. VanillaBP applies the format to the engine
-(`defaultSerializationFormat`) and to the variables it writes, and warns once when it writes a nested value while
-no format is configured.
+So configure a serialization format, and put a Camunda dataformat on the classpath which can provide it - the SPIN
+JSON dataformat for `application/json` (the example used here), or
+[camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream`, which is XML. VanillaBP
+applies the format to the engine (`defaultSerializationFormat`) and to the variables it writes, and warns once when
+it writes such a value while no format is configured.
+
+A format decides what your value reads as, and it may not carry the type unchanged. JSON has one number type, so a
+`BigDecimal` of `120.50` is written as `120.5` and comes back as `120.5`. One level down it loses more than a digit:
+nothing in the map records what its members were, so `order.total` comes back as a `Double` and
+`${order.total.scale()}` raises an incident where Java serialization answered it. A comparison is unaffected either
+way, because EL coerces both sides of `${total > 100}` to `BigDecimal`, but a rendered value and a comparison for
+equality are not.
+
+You do not have to find that out in production. While your application starts, the adapter writes a sample of the
+type through the engine's own serializer for the format you configured and reads it back. Where the two differ it
+warns, once per attribute your models read, and names the attribute, the format and what the engine answered:
+
+```
+Camunda7[c7]: BPMN process 'LoanApproval' of workflow module 'loans' shares 'total' as a java.math.BigDecimal, and
+the serialization format 'application/json' configured for it cannot carry that type without loss: the engine reads
+a value of 120.50 back as 120.5. ...
+```
+
+It measures rather than reading from a list of types, because the dataformat is yours: register a JSON dataformat
+which keeps the scale and the warning disappears. Configure no format at all and it says nothing, since Java
+serialization carries every one of these types exactly - what that costs you is the blob above.
+
+The cheapest way past all of this is to share less. A workflow aggregate shares the results a model decides on and
+the values an operator reads, not everything a business object happens to hold, and an attribute your models never
+read is one `@NoSyncWithBPMS` away from being nobody's problem.
 
 The format is resolved per workflow, then per workflow module, then per adapter:
 
@@ -281,19 +315,19 @@ The format is resolved per workflow, then per workflow module, then per adapter:
 vanillabp:
   adapters:
     camunda7:
-      serialization-format: application/xstream
+      serialization-format: application/json
   workflow-modules:
     my-module:
       adapters:
         camunda7:
           # a workflow module may deviate
-          serialization-format: application/json
+          serialization-format: application/xstream
       workflows:
         MyWorkflow:
           adapters:
             camunda7:
               # and so may a single workflow
-              serialization-format: application/xstream
+              serialization-format: application/json
 ```
 
 ### Telling the engine about the dataformat
@@ -308,9 +342,22 @@ which of them exist is the plugin's documentation:
 vanillabp:
   adapters:
     camunda7:
+      serialization-format: application/json
+      engine-plugins:
+        spin:                                                 # a name you choose
+          plugin-class: org.camunda.spin.plugin.impl.SpinProcessEnginePlugin
+```
+
+The SPIN JSON dataformat needs no properties at all; the plugin class and the dependency on the classpath are
+enough. A plugin which does take properties is configured the same way:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
       serialization-format: application/xstream
       engine-plugins:
-        xstream:                                              # a name you choose
+        xstream:
           plugin-class: org.camunda.xstream.ProcessEnginePlugin
           properties:
             encoding: UTF-8
