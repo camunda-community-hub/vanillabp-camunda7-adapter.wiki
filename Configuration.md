@@ -7,7 +7,7 @@ Looking for a key you had in VanillaBP 1? It is not gone from the documentation,
 the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1#key-by-key).
 
 1. [The adapter's properties](#the-adapters-properties)<br>
-   Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, and creating the engine tables yourself.
+   Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, letting an idle engine go quiet, and creating the engine tables yourself.
 1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)<br>
    What your model has to carry so this engine wires it, and what the adapter puts in for you.
 1. [Decision tables](#decision-tables)<br>
@@ -49,6 +49,9 @@ vanillabp:
       # OPTIONAL: the name of an APPLICATION-PROVIDED datasource this id's engine
       # runs on - see 'Several engines side by side' below
       data-source-name: legacy
+      # OPTIONAL: the job executor waits until the next job is due instead of polling
+      # every 5 to 60 seconds - see 'Letting an idle engine go quiet' below
+      sleep-until-something-is-due: true
 ```
 
 | Key | Default | Description |
@@ -60,6 +63,8 @@ vanillabp:
 | `accept-unscoped-identifiers` | `false` | states that your identifiers are unique across all workflow modules, which silences the WARN logged wherever the mode `none` applies. The default mode is `by-adapter`, see [Keeping workflow modules apart](#keeping-workflow-modules-apart) |
 | `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). Configuring it while no level uses `by-adapter` fails the boot, because the deployment would ignore the name |
 | `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), which lets two adapter ids share ONE datasource while running separate engines. The tables of the prefix have to exist and `database-schema-update` has to be `false` - Camunda does not create prefixed tables, see [One datasource, two engines](#one-datasource-two-engines) |
+| `sleep-until-something-is-due` | `false` | the job executor waits until the next job is due instead of polling every 5 to 60 seconds, and a transaction which writes a job wakes it. It needs one database index and it changes the order jobs are acquired in, see [Letting an idle engine go quiet](#letting-an-idle-engine-go-quiet) |
+| `db-metrics-reporting` | follows the key above | whether the engine's metrics reporter writes its counters to the database every 900 seconds. Unset it stays on while the executor polls and goes off once the executor is allowed to wait, so a waiting engine is not woken by its own metrics |
 
 Retries are the engine's business rather than the adapter's: the job executor retries a failed task three times by
 default, and `camunda:failedJobRetryTimeCycle` in the model configures it per task. The adapter contributes no
@@ -101,6 +106,81 @@ Camunda 8 answers this question differently, since its cluster hands work to pol
 application. If you move between the two, read the same section of the
 [Camunda 8 wiki](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Home#what-a-handler-may-assume-about-its-thread)
 rather than assuming VanillaBP behaves the same everywhere.
+
+### Letting an idle engine go quiet
+
+The job executor of the section above does not wait between two cycles, it polls: every 5 seconds, widening to 60
+while nothing happens, and every one of those cycles is a database command. An application which spends most of its
+life waiting for a timer pays for that, and on a database billed by active use it is a bill for doing nothing.
+
+One key per adapter id changes it:
+
+```yaml
+vanillabp:
+  adapters:
+    c7:
+      sleep-until-something-is-due: true
+```
+
+A cycle which found nothing then asks the engine for the one job with the earliest due date still ahead and waits
+until exactly that moment. An engine holding no job at all waits until somebody wakes it, and every commit of this
+application does that waking: starting a workflow, correlating a message, completing a task, sending a signal, a
+continuation the engine wrote for itself and a request to Cockpit or to the REST API all shorten the wait. So a
+timer is not served later than without the key, it is served at its due date, and the cycles in between are gone.
+
+Careful with what this is. It is not an immediate wake-up for new jobs, because the engine has always done that by
+itself for a job which is due now. And it is not a longer polling interval, which would make a timer late without
+making the polling stop.
+
+#### The one index you have to add
+
+Where the key is on, jobs are acquired by due date. The engine does not do that by default, and waking for the
+earliest due job while acquiring in an unrelated order would pick the wrong job as soon as more are due than one
+cycle takes. That order wants a database index on the due date of `ACT_RU_JOB`, and only you can create it in your
+database:
+
+```sql
+CREATE INDEX ACT_IDX_JOB_DUEDATE ON ACT_RU_JOB(DUEDATE_);
+```
+
+Camunda explains the background under
+[the job order of job acquisition](https://docs.camunda.org/manual/7.24/user-guide/process-engine/the-job-executor/).
+The startup log asks you for this index as well, so nobody has to find this page first. The engine's
+`jobExecutorPreferTimerJobs` is left as it is, because a preference between kinds of job is a different question
+from when to wake up.
+
+#### The metrics reporter goes quiet as well
+
+The engine's metrics reporter owns a timer of its own and writes its counters through a database command every 900
+seconds, which would wake this engine four times an hour and give most of the saving back. Where the key is on,
+that writing stops. The counters are still kept in memory, so what Cockpit shows of the running engine is
+unaffected; only the `ACT_RU_METER_LOG` rows stop. An application which needs them written says so:
+
+```yaml
+vanillabp:
+  adapters:
+    c7:
+      sleep-until-something-is-due: true
+      db-metrics-reporting: true
+```
+
+#### VanillaBP keeps polling, though
+
+A quiet engine does not make a quiet database on its own. Two things of VanillaBP's own still ask the database on
+a schedule, and the startup log names them so you do not go looking in the engine:
+
+- the phase-two outbox asks its store every `vanillabp.outbox.poll-interval`, 10 seconds by default;
+- the retention cleanup of the task delivery log runs once an hour.
+
+A developer who switches the key on and watches their database sees those two. Until they sleep as well, a quiet
+database still sees VanillaBP rather than this engine.
+
+#### A second application on the same engine
+
+This is the case the key does not cover. A job another application writes is committed in another process, which
+reaches nothing here, so a node waiting on a due date computed before that write learns about the job when its own
+question next runs. Two applications against one engine is not a setup this adapter supports anyway. Several nodes
+of ONE application are fine: the node which writes a job is awake by definition and serves it itself.
 
 ### Creating the engine tables yourself
 
