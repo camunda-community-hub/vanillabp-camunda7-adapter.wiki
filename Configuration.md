@@ -16,7 +16,8 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
    The shared values as process variables, the values this engine has no type for, and the dataformat it needs
    for them.
 1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
-   What the three name-clash-avoidance modes deploy on Camunda 7, and what this engine asks for in return.
+   What the three name-clash-avoidance modes deploy on Camunda 7, what this engine asks for in return, and what
+   the start asks it about the names you deploy.
 1. [Choosing the datasource](#choosing-the-datasource)<br>
    Which datasource the engine runs on, and what an own one changes about deduplicating deliveries.
 1. [Several engines side by side](#several-engines-side-by-side)<br>
@@ -463,6 +464,47 @@ A tenant does not have to exist in Camunda 7, it is an attribute of the deployme
 if your application registers tenants (`IdentityService#newTenant`) and the one VanillaBP deploys into is not among
 them, the adapter WARNs: the deployment works, and nobody is authorized for those workflows.
 
+### What the start asks the engine about your names
+
+A mode keeps the workflow modules of YOUR application apart. It says nothing about a name somebody else deployed
+into the same engine before you, and from then on the engine alone decides which side a start or a message reaches.
+So every start asks, once per workflow module and right after the deployment, and what comes back is a WARN naming
+both sides and the change which frees the name.
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#17-the-engine-answers-for-a-process-id-and-a-decision-id-and-the-deployment-stamp-is-only-a-hint)
+
+The engine answers for two of your identifiers, and they are the two it keeps in its repository:
+
+| Identifier | What is asked | What it costs |
+|---|---|---|
+| BPMN process id | every process of the module in one statement, including suspended definitions and every version the engine holds | one query per workflow module |
+| DMN decision id | one statement per decision, because a decision query takes no list of keys | one query per decision of the module |
+
+A message name, a signal name, an error code and an escalation code live in your BPMN models, and the engine keeps
+no index of them. Reading one model per version it holds would make your start slower every year you run, so that
+is not asked. Where the models are read anyway the question is free, and there it is asked: the names your current
+models declare are compared between your own workflow modules, and the names of a version the engine still holds
+come out of the model the
+[check of older versions](#the-versions-this-engine-still-holds) reads in any case. Task definitions are no
+question on Camunda 7 at all, because they are resolved inside the process and nothing subscribes to them
+engine-wide.
+
+Whether a finding really is somebody else is what the Camunda deployment says, and it says it only half. Every
+VanillaBP version deploys a workflow module under the module's own id as the deployment name, version 1 included,
+so:
+
+- a definition from a deployment named after your workflow module is your own history, also the one version 1 left
+  behind, and you are not told about it;
+- a definition deployed under another name is reported, and the deployment source says how sure VanillaBP is. A
+  source of `camunda7:<adapter id>` means another adapter id or another workflow module, which may be your own
+  application during a BPMS migration, and the warning says that it cannot tell; any other source was written by
+  something else, a modeller or an application deploying its models itself, and the finding is certainly foreign;
+- a second application which deploys a workflow module of the same id stays invisible. No column of the engine's
+  deployment table names an application.
+
+Nothing of this fails a deployment, and there is no key to switch it on or off. A finding is a warning because
+whoever holds the name may be an application which runs correctly, and ending your start would not help it. If the
+engine does not answer a question, the start carries on and says so at DEBUG.
+
 ## Choosing the datasource
 
 The engine runs on the application's **default datasource**. That is the embedded-engine guarantee: engine state
@@ -634,6 +676,12 @@ Reading those models is also what lets you be warned about an older version whos
 branches write one workflow aggregate: a parallel gateway your newest model dropped keeps forking
 the workflows started before it, and those workflows run longest of all. You get one warning per
 BPMN process, and it names the version the elements sit in.
+
+The same models answer which message names, signal names, error codes and escalation codes a held version declares.
+A name a workflow module deployed years ago is held against what your other modules deploy today, which is the
+clash described under
+[what the start asks the engine about your names](#what-the-start-asks-the-engine-about-your-names). Nothing is
+fetched for it: the model of that version is being read anyway.
 
 One consequence of the embedded engine is worth knowing: an engine which deploys nothing
 because your models did not change still reports the version it runs on, so the check runs
