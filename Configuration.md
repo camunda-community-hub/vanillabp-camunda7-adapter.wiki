@@ -251,10 +251,11 @@ listener runs, and a method throwing it gets a message naming that instead of an
 nothing.
 
 Everything your aggregate shares is written in the engine's own transaction here, so a listener method may
-change the workflow aggregate like a task method does. The
+change the workflow aggregate like a task method does, whatever the listener and whatever its event. On the
 [Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
-loses such a change, because that cluster throws away what a listener sends back. Read that page too before
-you model a listener into something meant to run on both.
+only an execution listener on `end` writes that way: a `start` execution listener and a task listener leave
+the process instance as it was, and what such a method changed reaches that cluster at the next sync point
+of the workflow. Read that page too before you model a listener into something meant to run on both.
 
 Three shapes keep your application from starting, each with a message naming the element and the way out: a
 model carrying a served listener while the switch is off, two listeners of one element under ONE
