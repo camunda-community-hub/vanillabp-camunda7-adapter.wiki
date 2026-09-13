@@ -16,8 +16,9 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
    The shared values as process variables, the values this engine has no type for, and the dataformat it needs
    for them.
 1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
-   What the three name-clash-avoidance modes deploy on Camunda 7, what this engine asks for in return, and what
-   the start asks it about the names you deploy.
+   What the three name-clash-avoidance modes deploy on Camunda 7, what this engine asks for in return,
+   what the start asks it about the names you deploy, and when two workflow modules using one BPMN
+   process id end the boot.
 1. [Choosing the datasource](#choosing-the-datasource)<br>
    Which datasource the engine runs on, and what an own one changes about deduplicating deliveries.
 1. [Several engines side by side](#several-engines-side-by-side)<br>
@@ -62,16 +63,17 @@ vanillabp:
 | `history-time-to-live` | `P180D` | engine-wide default history TTL. Camunda 7.24 rejects deployments of processes without one; a process may still override it via `camunda:historyTimeToLive`. Once the engine cleaned an ended workflow up, viewing it raises the guiding `WorkflowNotFoundException` |
 | `data-source-name` | — | name of an application-provided datasource this engine runs on. Required when the application provides several datasources, and one of the two ways to keep several adapter ids distinct. Read the caveats below |
 | `accept-unscoped-identifiers` | `false` | states that your identifiers are unique across all workflow modules, which silences the WARN logged wherever the mode `none` applies. The default mode is `by-adapter`, see [Keeping workflow modules apart](#keeping-workflow-modules-apart) |
-| `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). Configuring it while no level uses `by-adapter` fails the boot, because the deployment would ignore the name |
+| `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, the version-1 behavior). May be set for one workflow module instead of for the whole adapter (`vanillabp.workflow-modules.<module>.adapters.<id>.tenant-id`), which is how a single module gets a scope of its own. Configuring it while no level uses `by-adapter` fails the boot, because the deployment would ignore the name |
 | `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), which lets two adapter ids share ONE datasource while running separate engines. The tables of the prefix have to exist and `database-schema-update` has to be `false` - Camunda does not create prefixed tables, see [One datasource, two engines](#one-datasource-two-engines) |
 | `sleep-until-something-is-due` | `false` | the job executor waits until the next job is due instead of polling every 5 to 60 seconds, and a transaction which writes a job wakes it. It needs one database index and it changes the order jobs are acquired in, see [Letting an idle engine go quiet](#letting-an-idle-engine-go-quiet) |
 | `db-metrics-reporting` | follows the key above | whether the engine's metrics reporter writes its counters to the database every 900 seconds. Unset it stays on while the executor polls and goes off once the executor is allowed to wait, so a waiting engine is not woken by its own metrics |
 
 Retries are the engine's business rather than the adapter's: the job executor retries a failed task three times by
 default, and `camunda:failedJobRetryTimeCycle` in the model configures it per task. The adapter contributes no
-task-scoped keys, so VanillaBP's
+task-scoped keys, so the task level of VanillaBP's
 [four-level configuration pattern](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#task-scoped-adapter-configuration)
-has nothing to resolve here.
+stays empty here. The levels above it are used: `serialization-format` is resolvable down to a single workflow, and
+`tenant-id` down to a workflow module.
 
 That also answers what happens when the aggregate cannot be saved because another branch of the workflow changed
 it meanwhile
@@ -517,7 +519,7 @@ How the modules are kept apart is decided by the
 
 | Mode | Deployment |
 |---|---|
-| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name |
+| `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name, for the whole adapter or for one workflow module |
 | `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id. Task definitions are NOT prefixed: they are resolved within the process, so nothing subscribes to them engine-wide |
 | `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
 
@@ -543,6 +545,39 @@ process definitions and tasks and nothing says so any more.
 A tenant does not have to exist in Camunda 7, it is an attribute of the deployment and of everything below it. But
 if your application registers tenants (`IdentityService#newTenant`) and the one VanillaBP deploys into is not among
 them, the adapter WARNs: the deployment works, and nobody is authorized for those workflows.
+
+### Two workflow modules using the same BPMN process id
+
+This is the one name clash which loses a model, so it ends the boot instead of warning. Whether two modules using one
+process id are a clash at all depends on where they land in the engine, and VanillaBP asks the adapter about that: the
+adapter resolves the tenant of each of the two modules the way it resolves the one it deploys under, and compares the
+two names.
+
+The default answers for itself. Every workflow module has a tenant named after it, the two names differ, and the same
+process id lives once per module without anything in the way. The mode `use-prefix` is just as clear: the prefix
+carries the module id, so the two keys are not equal to begin with.
+
+One `tenant-id` for the whole adapter is the case to watch, because every workflow module is then deployed into that
+one tenant. Two modules declaring the same process id really do reach one process definition key, Camunda 7 keeps one
+definition under it and loses the other, and the boot of the SECOND module ends with both modules, both process ids
+and the shared key named. Give one of them a tenant of its own:
+
+```yaml
+vanillabp:
+  adapters:
+    c7:
+      tenant-id: shared-tenant
+  workflow-modules:
+    loan-approval:
+      adapters:
+        c7:
+          tenant-id: loan-approval   # this module alone gets a scope of its own
+```
+
+No tenant counts as a scope here as well. A workflow module under `use-prefix` or `none` reaches the engine without
+one, so two such modules are NOT kept apart by the engine, while one of them against a module in a tenant is. Mixing
+the modes per workflow module is what produces that, and the refusal then names the mode of each side and the property
+which set it.
 
 ### What the start asks the engine about your names
 
