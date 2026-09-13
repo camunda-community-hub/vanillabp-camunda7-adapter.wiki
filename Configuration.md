@@ -9,7 +9,8 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
 1. [The adapter's properties](#the-adapters-properties)<br>
    Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, letting an idle engine go quiet, and creating the engine tables yourself.
 1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)<br>
-   What your model has to carry so this engine wires it, and what the adapter puts in for you.
+   What your model has to carry so this engine wires it, what the adapter puts in for you, and the
+   listeners it serves only where you ask for it.
 1. [Decision tables](#decision-tables)<br>
    How a business rule task finds the decision your module brought, and what the result looks like to your code.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
@@ -67,13 +68,16 @@ vanillabp:
 | `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`), which lets two adapter ids share ONE datasource while running separate engines. The tables of the prefix have to exist and `database-schema-update` has to be `false` - Camunda does not create prefixed tables, see [One datasource, two engines](#one-datasource-two-engines) |
 | `sleep-until-something-is-due` | `false` | the job executor waits until the next job is due instead of polling every 5 to 60 seconds, and a transaction which writes a job wakes it. It needs one database index and it changes the order jobs are acquired in, see [Letting an idle engine go quiet](#letting-an-idle-engine-go-quiet) |
 | `db-metrics-reporting` | follows the key above | whether the engine's metrics reporter writes its counters to the database every 900 seconds. Unset it stays on while the executor polls and goes off once the executor is allowed to wait, so a waiting engine is not woken by its own metrics |
+| `allow-listeners` | `false` | whether a `camunda:executionListener` of your model is served by a `@WorkflowTask` method. Off means a model carrying such a listener does not boot, and the message says what to do; on means one method per listener, with everything the switch costs you. Settable per workflow module and per workflow as well, see [Listeners somebody modelled](#listeners-somebody-modelled) |
 
 Retries are the engine's business rather than the adapter's: the job executor retries a failed task three times by
 default, and `camunda:failedJobRetryTimeCycle` in the model configures it per task. The adapter contributes no
-task-scoped keys, so the task level of VanillaBP's
+task-scoped keys: of VanillaBP's
 [four-level configuration pattern](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#task-scoped-adapter-configuration)
-stays empty here. The levels above it are used: `serialization-format` is resolvable down to a single workflow, and
-`tenant-id` down to a workflow module.
+the three levels above a task are what is read here, and a value written at task level resolves nothing.
+`serialization-format` and `allow-listeners` are resolvable down to a single workflow, `tenant-id` down to a
+workflow module, and `sleep-until-something-is-due` sits at the adapter level alone, because a job executor is
+one per engine.
 
 That also answers what happens when the aggregate cannot be saved because another branch of the workflow changed
 it meanwhile
@@ -224,6 +228,7 @@ the model:
 | message catch event, message boundary event, receive task | the message name | nothing else has to be modelled: the adapter correlates by business key |
 | message start event | the message name | `startWorkflowByMessage` uses the engine's `correlateStartMessage()` |
 | business rule task calling a decision | **nothing** | it names a `camunda:decisionRef` instead, and the engine serves it: no `@WorkflowTask` method is expected, see [Decision tables](#decision-tables) |
+| an execution listener you modelled | the **Expression** or the **Delegate expression** | served only where `allow-listeners` says so, one method per listener, see [Listeners somebody modelled](#listeners-somebody-modelled) |
 
 Beyond that the model needs less than a Camunda application usually carries, because the workflow aggregate rather
 than process variables is the source of truth:
@@ -260,6 +265,97 @@ than process variables is the source of truth:
   with every delivery, and a boundary of
   [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
   may also name the model's `camunda:versionTag`.
+
+### Listeners somebody modelled
+
+An execution listener is a place where Camunda 7 lets your code in while the engine moves a token, and your
+code there is the reason a model stops being portable: another BPMS has no listener at that element. VanillaBP
+1 served such a listener with a `@WorkflowTask` method without saying so, and only on an end event and an
+intermediate throw event. This version serves one on any element, and only where you ask for it:
+
+```yaml
+vanillabp:
+  adapters:
+    c7:
+      allow-listeners: true
+  workflow-modules:
+    loan-approval:
+      adapters:
+        c7:
+          # a workflow module may deviate
+          allow-listeners: false
+      workflows:
+        LoanApproval:
+          adapters:
+            c7:
+              # and so may a single workflow
+              allow-listeners: true
+```
+
+The most specific configured value wins, in both directions, so the module above serves no listener while
+the one workflow does. There is no level per task: that level is keyed by a task definition, and whether a
+listener becomes a task at all is what this key decides. A value written there is reported and changes
+nothing.
+
+What gets served is a listener whose implementation is an **Expression** or a **Delegate expression**, and
+the expression text is the task definition, exactly as for a service task:
+
+```xml
+<bpmn:endEvent id="orderArchived">
+  <bpmn:extensionElements>
+    <camunda:executionListener event="end" delegateExpression="${archiveOrder}" />
+  </bpmn:extensionElements>
+</bpmn:endEvent>
+```
+
+```java
+@WorkflowTask(taskDefinition = "archiveOrder")
+public void archiveOrder(
+    final Order order) {
+
+  order.setArchived(true);
+
+}
+```
+
+A listener is served only where a method names its task definition. That is what keeps the switch from
+taking anything away: with Spring or CDI a delegate expression is resolved against your application
+context, so `${auditTheOrder}` naming a bean of your own which implements Camunda's `ExecutionListener`
+is an ordinary Camunda 7 model and VanillaBP leaves it exactly where it is. Name the task definition, not
+the element: `@WorkflowTask(id = "<element id>")` names the element, and one element may carry a task and
+a listener at once.
+
+One method serves one event of one element, and the event is in the wiring rather than in the method. A
+`@TaskEvent` parameter receives `CREATED` for every listener, whatever the listener's own event is, because
+`TaskEvent.Event` has no value for `start`, `end` or `take`. Where a method has to tell two events apart,
+model two listeners with an expression each and write a method per expression. A `@TaskId` parameter is
+refused while your application starts: a listener is notified and done, so its task can never stay open.
+`TaskException` has nothing to route either, since the engine is in the middle of a transition while the
+listener runs, and a method throwing it gets a message naming that instead of an incident which says
+nothing.
+
+Everything your aggregate shares is written in the engine's own transaction here, so a listener method may
+change the workflow aggregate like a task method does, whatever the listener and whatever its event. On the
+[Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
+only an execution listener on `end` writes that way: a `start` execution listener and a task listener leave
+the process instance as it was, and what such a method changed reaches that cluster at the next sync point
+of the workflow. Read that page too before you model a listener into something meant to run on both.
+
+Three shapes keep your application from starting, each with a message naming the element and the way out: a
+model carrying a served listener while the switch is off, two listeners of one element under ONE
+expression, and a method with a `@TaskId` parameter. Where two listeners of one element carry different
+expressions, both are served, one method each.
+
+Two kinds of listener are none of this, and neither costs you a word. A listener implemented as
+**Java class** or **Script** is run by the engine itself and there is nothing to match a method against.
+And a **task listener** of a user task is not read at all, because the `@WorkflowTask` method of a user
+task is already notified on creation and on cancellation. Version 1 refused a class or script listener on
+an end event and an intermediate throw event; this version lets it be.
+
+What the switch costs you is said on every boot, as one framed warning per workflow module naming each
+served listener, the key which switched it on and the way back: move what the listener does into a task of
+the model with a `@WorkflowTask` method behind it, or set the key to `false`. No key silences that warning,
+because what it says stays true for as long as the listener is in your model.
 
 ## Decision tables
 
