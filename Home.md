@@ -26,6 +26,8 @@ only adds what a user of THIS adapter has to know:
    The listeners, the rewritten identifiers and the business key a call activity passes on.
 1. [Supported Camunda version](#supported-camunda-version)<br>
    Which Camunda 7 this adapter pins, and what its end-of-life means for you.
+1. [Extending the adapter](Extending-the-adapter)<br>
+   For an extension running inside the engine: where its hooks go and what the adapter answers.
 
 **Two GitHub organisations?** This wiki lives at `camunda-community-hub/vanillabp-camunda7-adapter`, which is
 where a user of the adapter is sent. The source code of version 2 is still at
