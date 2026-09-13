@@ -234,6 +234,13 @@ public void archiveOrder(
 }
 ```
 
+A listener is served only where a method names its task definition. That is what keeps the switch from
+taking anything away: with Spring or CDI a delegate expression is resolved against your application
+context, so `${auditTheOrder}` naming a bean of your own which implements Camunda's `ExecutionListener`
+is an ordinary Camunda 7 model and VanillaBP leaves it exactly where it is. Name the task definition, not
+the element: `@WorkflowTask(id = "<element id>")` names the element, and one element may carry a task and
+a listener at once.
+
 One method serves one event of one element, and the event is in the wiring rather than in the method. A
 `@TaskEvent` parameter receives `CREATED` for every listener, whatever the listener's own event is, because
 `TaskEvent.Event` has no value for `start`, `end` or `take`. Where a method has to tell two events apart,
@@ -249,20 +256,16 @@ change the workflow aggregate like a task method does. The
 loses such a change, because that cluster throws away what a listener sends back. Read that page too before
 you model a listener into something meant to run on both.
 
-Four shapes keep your application from starting, each with a message naming the element and the way out: a
-model carrying a servable listener while the switch is off, two listeners of one element under ONE
-expression, an expression VanillaBP cannot read as a task definition, and a method with a `@TaskId`
-parameter. Where two listeners of one element carry different expressions, both are served, and the methods
-have to name their task definition: `@WorkflowTask(id = "<element id>")` names the element and cannot tell
-the two apart.
+Three shapes keep your application from starting, each with a message naming the element and the way out: a
+model carrying a served listener while the switch is off, two listeners of one element under ONE
+expression, and a method with a `@TaskId` parameter. Where two listeners of one element carry different
+expressions, both are served, one method each.
 
-Two kinds of listener are none of this. A listener implemented as **Java class** or **Script** is run by the
-engine itself, so the switch does not apply to it and there is nothing to match a method against; the boot
-says which elements those are and that VanillaBP validates nothing about them, that they do not see the
-workflow aggregate and that the model does not move to another BPMS. Version 1 refused such a listener on an
-end event and an intermediate throw event, and this version lets it be. And a **task listener** of a user
-task is not read at all, because the `@WorkflowTask` method of a user task is already notified on creation
-and on cancellation.
+Two kinds of listener are none of this, and neither costs you a word. A listener implemented as
+**Java class** or **Script** is run by the engine itself and there is nothing to match a method against.
+And a **task listener** of a user task is not read at all, because the `@WorkflowTask` method of a user
+task is already notified on creation and on cancellation. Version 1 refused a class or script listener on
+an end event and an intermediate throw event; this version lets it be.
 
 What the switch costs you is said on every boot, as one framed warning per workflow module naming each
 served listener, the key which switched it on and the way back: move what the listener does into a task of
