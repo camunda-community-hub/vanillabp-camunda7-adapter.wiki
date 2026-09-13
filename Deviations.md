@@ -8,7 +8,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 [Configuration](Configuration#choosing-the-datasource).
 
 1. [External tasks are not supported](#external-tasks-are-not-supported)
-1. [New jobs wait for the next acquisition cycle](#new-jobs-wait-for-the-next-acquisition-cycle)
+1. [A job due later waits for the next acquisition cycle](#a-job-due-later-waits-for-the-next-acquisition-cycle)
 1. [No element history at history level `none`](#no-element-history-at-history-level-none)
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
@@ -23,12 +23,15 @@ message; meeting one in a version the engine ALREADY holds is a warning naming t
 is only being read and nobody can change it any more.
 [Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#external-tasks)
 
-## New jobs wait for the next acquisition cycle
+## A job due later waits for the next acquisition cycle
 
-A transaction creating an asynchronous continuation does not wake the job executor up, so the job waits for the
-executor's regular acquisition instead of starting right after the commit, which version 1 achieved with its
-`WakeupJobExecutor`. Planned as a follow-up, no date yet.
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#new-jobs-wait-for-the-next-acquisition-cycle)
+A job which is due NOW starts right after the commit which wrote it, because the engine hints its own executor for
+those. A job due LATER, a timer or the retry of a failed job, waits for the next acquisition cycle: 5 seconds,
+widening to 60 while nothing happens. Set `sleep-until-something-is-due` for the adapter id and the executor waits
+for the due date instead, which also stops the polling of an idle application; the key is off by default, because
+replacing the timing of an engine is not done to an application which did not ask. The operator has to add one
+database index for it, and VanillaBP's own outbox keeps polling either way.
+[Details](Configuration#letting-an-idle-engine-go-quiet)
 
 ## No element history at history level `none`
 
