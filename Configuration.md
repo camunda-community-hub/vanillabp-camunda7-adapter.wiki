@@ -293,11 +293,28 @@ A call activity which names the process to call in an expression ends the readin
 is known while your workflow runs and not while it is deployed, which is too late to ask whether it shares the
 aggregate.
 
-One level cannot be answered whatever the adapter does. The item of an iteration is the variable named by
-`camunda:elementVariable`, so a multi-instance element whose model names none has no item to hand over and
-`@MultiInstanceElement` for it receives `null`. A cardinality-based element is the usual case of it: it iterates
-a number of times and over nothing, so there is no item. `@MultiInstanceIndex` and `@MultiInstanceTotal` answer
-for such an element as they do for any other.
+One level cannot be answered whatever the adapter does, and your application hears about it while it boots. The
+item of an iteration is the variable named by `camunda:elementVariable`, so a multi-instance element whose model
+names none has no item to hand over. A cardinality-based element is the usual case of it: it iterates a number
+of times and over nothing, so there is no item. `@MultiInstanceIndex` and `@MultiInstanceTotal` answer for such
+an element as they do for any other.
+
+Where a `@WorkflowTask` method asks for the item of such an element, the deployment ends the boot and names the
+task, the element and the attribute your model would have to carry. Version 1 handed the parameter `null` and
+said nothing, which is what this replaces. You have two ways out. Give the element a collection to walk and name
+the variable its item goes into:
+
+```xml
+<bpmn:multiInstanceLoopCharacteristics camunda:collection="${items}" camunda:elementVariable="item"/>
+```
+
+Or drop the parameter and read `@MultiInstanceIndex` and `@MultiInstanceTotal`, which every multi-instance
+element answers.
+
+Nothing else is refused. An element which counts rounds deploys as before as long as no handler asks for its
+item, and so does a collection whose handler only wants to know how far the iteration got. An element id your
+model does not know is left alone too: the chain crosses a call activity, so a task of a called process asks for
+an element of its caller, and the deployment of the caller is where that element is read.
 
 ### Listeners somebody modelled
 
