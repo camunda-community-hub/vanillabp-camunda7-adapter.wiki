@@ -9,8 +9,9 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
 1. [The adapter's properties](#the-adapters-properties)<br>
    Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, letting an idle engine go quiet, and creating the engine tables yourself.
 1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)<br>
-   What your model has to carry so this engine wires it, what the adapter puts in for you, and the
-   listeners it serves only where you ask for it.
+   What your model has to carry so this engine wires it, what the adapter puts in for you, what a task of a
+   called process is told about the iteration it runs in, and the listeners it serves only where you ask for
+   it.
 1. [Decision tables](#decision-tables)<br>
    How a business rule task finds the decision your module brought, and what the result looks like to your code.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
@@ -265,6 +266,38 @@ than process variables is the source of truth:
   with every delivery, and a boundary of
   [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
   may also name the model's `camunda:versionTag`.
+
+### The iteration a called process runs in
+
+A `@MultiInstanceElement`, `@MultiInstanceIndex` or `@MultiInstanceTotal` parameter names a BPMN element which
+iterates. Camunda 7 keeps the item, the index and the total of an iteration in the execution the element hangs
+below, so the adapter reads them from the execution your task runs on and from every execution above it. Nothing
+has to be modelled for that and no variable has to be passed.
+
+The reading does not stop at the process your task is drawn in. Where a call activity started that process, the
+adapter carries on in the calling process and reports every level it finds on the way, the outermost first. So a
+task of a called process can ask for the multi-instance element of its caller, over as many call activities as
+your models nest, and a task which is itself multi-instance inside a called process is told both its own
+iteration and the one of its caller.
+
+It carries on only where the called process works on the same
+[workflow aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates) as the
+calling one, which is the same rule the business key follows. A process with a workflow aggregate of its own runs
+a business case of its own, and what its caller iterates over says nothing about that case, so nothing of the
+caller is reported to it. Its own multi-instance elements work as usual. The values are not gone from the
+workflow either: Camunda 7 keeps them in the executions of the calling process, and a model which wants them in
+the called process passes them the way it passes any other variable. What ends at that boundary is what the
+adapter reports, and it ends there because this is where the two business cases can be told apart.
+
+A call activity which names the process to call in an expression ends the reading as well. The process behind it
+is known while your workflow runs and not while it is deployed, which is too late to ask whether it shares the
+aggregate.
+
+One level cannot be answered whatever the adapter does. The item of an iteration is the variable named by
+`camunda:elementVariable`, so a multi-instance element whose model names none has no item to hand over and
+`@MultiInstanceElement` for it receives `null`. A cardinality-based element is the usual case of it: it iterates
+a number of times and over nothing, so there is no item. `@MultiInstanceIndex` and `@MultiInstanceTotal` answer
+for such an element as they do for any other.
 
 ### Listeners somebody modelled
 

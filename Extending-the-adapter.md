@@ -46,7 +46,7 @@ shares.
 
 |                     Entry point                     |                              What it answers                              |
 |-----------------------------------------------------|---------------------------------------------------------------------------|
-| `Camunda7MultiInstances.of(...)`                    | the multi-instance scopes an execution runs in, outermost first            |
+| `Camunda7MultiInstances.of(...)`                    | the multi-instance scopes an execution runs in, outermost first and across the call activities of one workflow aggregate |
 | `Camunda7TaskDefinitions.of(formKey, elementId)`    | what a user task is called: the form key, the element id where there is none |
 | `Camunda7TaskDefinitions.formKeyOf(...)`            | the form key as the modeller wrote it                                      |
 | `Camunda7Executions.rootProcessInstanceIdOf(...)`   | the root of a workflow, an instance nobody called being its own root       |

@@ -127,6 +127,10 @@ changes the model in your repository. [(why)](https://github.com/vanillabp/camun
   first task of the called process cannot find the aggregate. A call activity addressing a process by an expression
   is left alone (the adapter cannot know what it will call), a called process with an aggregate of its own keeps its
   own identity, and a `camunda:in businessKey` you modelled yourself always wins.
+- **A call activity says whether it continues the caller's business case**, as a `camunda:property` named
+  `vanillabp:sameWorkflowAggregate`, written wherever the business key is passed on. It is what tells a running
+  workflow how far the multi-instance context of a caller reaches, see
+  [The iteration a called process runs in](Configuration#the-iteration-a-called-process-runs-in).
 
 ## Supported Camunda version
 
