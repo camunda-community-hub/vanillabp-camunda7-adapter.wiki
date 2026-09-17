@@ -242,6 +242,12 @@ the model:
 | business rule task calling a decision | **nothing** | it names a `camunda:decisionRef` instead, and the engine serves it: no `@WorkflowTask` method is expected, see [Decision tables](#decision-tables) |
 | an execution listener you modelled | the **Expression** or the **Delegate expression** | served only where `allow-listeners` says so, one method per listener, see [Listeners somebody modelled](#listeners-somebody-modelled) |
 
+A method may name the BPMN ELEMENT instead of the task definition: `@WorkflowTask(id = "IW_Task")` serves the
+element with that id, whatever the model wrote on it. That is the wiring to reach for where the task definition is
+not stable, an expression above all, and it is the only one a user task with a form key has: the form key IS the
+task definition there, and a form key is the form's name rather than the method's. Both wirings are accepted while
+your application boots and both are served while a workflow runs.
+
 Beyond that the model needs less than a Camunda application usually carries, because the workflow aggregate rather
 than process variables is the source of truth:
 
