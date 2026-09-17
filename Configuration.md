@@ -157,6 +157,17 @@ The startup log asks you for this index as well, so nobody has to find this page
 `jobExecutorPreferTimerJobs` is left as it is, because a preference between kinds of job is a different question
 from when to wake up.
 
+#### What a wake-up can cost at worst
+
+A wake-up which arrives after a cycle read the database is kept and ends that cycle's wait, so the longest a job
+can sit unserved because of this key is the acquisition cycle which is already running. That matters because the
+wait here is not an interval: it reaches to the next due date, and to a year where the engine holds no job at all.
+Camunda's own loop drops a wake-up which lands between reading its flag and going to sleep, and pays one idle
+interval for it; this adapter keeps it instead, because the same loss here would be the whole wait.
+
+One case stays outside that promise, and it is the one below: a job written by another application against the
+same engine reaches nothing here, so it waits for the next due date this node already knew about.
+
 #### The metrics reporter goes quiet as well
 
 The engine's metrics reporter owns a timer of its own and writes its counters through a database command every 900
