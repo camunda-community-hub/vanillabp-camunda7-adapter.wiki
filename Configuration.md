@@ -15,8 +15,9 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
 1. [Decision tables](#decision-tables)<br>
    How a business rule task finds the decision your module brought, and what the result looks like to your code.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
-   The shared values as process variables, the values this engine has no type for, and the dataformat it needs
-   for them.
+   The shared values as process variables, when they are written, and what a workflow started under VanillaBP 1
+   still reads. What this engine makes of a value it has no type for is a page of its own,
+   [What becomes of a shared value](What-becomes-of-a-shared-value).
 1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
    What the three name-clash-avoidance modes deploy on Camunda 7, what this engine asks for in return,
    what the start asks it about the names you deploy, and when two workflow modules using one BPMN
@@ -76,7 +77,8 @@ default, and `camunda:failedJobRetryTimeCycle` in the model configures it per ta
 task-scoped keys: of VanillaBP's
 [four-level configuration pattern](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#task-scoped-adapter-configuration)
 the three levels above a task are what is read here, and a value written at task level resolves nothing.
-`serialization-format` and `allow-listeners` are resolvable down to a single workflow, `tenant-id` down to a
+[`serialization-format`](What-becomes-of-a-shared-value#what-your-application-can-say-about-it) and
+`allow-listeners` are resolvable down to a single workflow, `tenant-id` down to a
 workflow module, and `sleep-until-something-is-due` sits at the adapter level alone, because a job executor is
 one per engine.
 
@@ -502,140 +504,15 @@ message, and `aggregateChanged`. The task completion is the one that matters mos
 task decides on what that task just computed. A broadcast signal is the exception and carries nothing, because it
 reaches workflows of other aggregates.
 
-### Nested values, and why Java serialization is not an option
-
-Camunda 7 stores a short, an integer, a long, a double, a boolean, a string, a date and bytes as themselves, so
-`${amount > 1000}` compares numbers and Cockpit shows a value. A `Character` is written as a string, which EL
-compares to `'A'` and to `"A"` alike.
-
-Everything else becomes an object variable, and **an object variable is stored in whatever serialization format the
-engine is told to use**. Two kinds of value end up there. One is a NESTED value, an object or a collection. The
-other is a number this engine has no type for: a `BigDecimal`, a `BigInteger` or a `Float`. Those keep their class
-rather than being widened to a double, which is the value your code holds and the value VanillaBP 1 gave your
-models [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#16-a-number-the-engine-has-no-variable-type-for-keeps-its-class).
-
-Without a format the engine falls back to its own default, Java serialization, and that is a bad place to end up
-[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
-
-- Cockpit shows a base64 blob instead of the data, so nobody operating the workflows can read what a decision was
-  made on;
-- the engine's database then holds serialized instances of YOUR classes. Rename an attribute, move a class, change
-  a `serialVersionUID` and the running workflows carry values the new code cannot read any more;
-- an expression navigating the value (`${order.customer.name}`) only works while the class in the database and the
-  class on the classpath still match.
-
-So configure a serialization format, and put a Camunda dataformat on the classpath which can provide it - the SPIN
-JSON dataformat for `application/json` (the example used here), or
-[camunda-xstream](https://github.com/RasPelikan/camunda-xstream) for `application/xstream`, which is XML. VanillaBP
-applies the format to the engine (`defaultSerializationFormat`) and to the variables it writes, and warns once when
-it writes such a value while no format is configured.
-
-A format decides what your value reads as, and it may not carry the type unchanged. JSON has one number type, so a
-`BigDecimal` of `120.50` is written as `120.5` and comes back as `120.5`. One level down it loses more than a digit:
-nothing in the map records what its members were, so `order.total` comes back as a `Double` and
-`${order.total.scale()}` raises an incident where Java serialization answered it. A comparison is unaffected either
-way, because EL coerces both sides of `${total > 100}` to `BigDecimal`, but a rendered value and a comparison for
-equality are not.
-
-You do not have to find that out in production. While your application starts, the adapter writes a sample of the
-type through the engine's own serializer for the format you configured and reads it back. Where the two differ it
-warns, once per attribute your models read, and names the attribute, the format and what the engine answered:
-
-```
-Camunda7[c7]: BPMN process 'LoanApproval' of workflow module 'loans' shares 'total' as a java.math.BigDecimal, and
-the serialization format 'application/json' configured for it cannot carry that type without loss: the engine reads
-a value of 120.50 back as 120.5. ...
-```
-
-It measures rather than reading from a list of types, because the dataformat is yours: register a JSON dataformat
-which keeps the scale and the warning disappears. Configure no format at all and it says nothing, since Java
-serialization carries every one of these types exactly - what that costs you is the blob above.
-
-The cheapest way past all of this is to share less. A workflow aggregate shares the results a model decides on and
-the values an operator reads, not everything a business object happens to hold, and an attribute your models never
-read is one `@NoSyncWithBPMS` away from being nobody's problem.
-
-The format is resolved per workflow, then per workflow module, then per adapter:
-
-```yaml
-vanillabp:
-  adapters:
-    camunda7:
-      serialization-format: application/json
-  workflow-modules:
-    my-module:
-      adapters:
-        camunda7:
-          # a workflow module may deviate
-          serialization-format: application/xstream
-      workflows:
-        MyWorkflow:
-          adapters:
-            camunda7:
-              # and so may a single workflow
-              serialization-format: application/json
-```
-
-### Telling the engine about the dataformat
-
-A dataformat comes as a Camunda **engine plugin**, and an engine VanillaBP builds has to be told about it. Name
-the plugin's class and its properties per adapter id - Camunda applies those properties itself, with the very code
-which reads the `<property>` elements of a `bpm-platform.xml`, so they are converted to the types the plugin
-declares. The keys are kebab-case, as everywhere in this configuration (`allowed-types` sets `allowedTypes`), and
-which of them exist is the plugin's documentation:
-
-```yaml
-vanillabp:
-  adapters:
-    camunda7:
-      serialization-format: application/json
-      engine-plugins:
-        spin:                                                 # a name you choose
-          plugin-class: org.camunda.spin.plugin.impl.SpinProcessEnginePlugin
-```
-
-The SPIN JSON dataformat needs no properties at all; the plugin class and the dependency on the classpath are
-enough. A plugin which does take properties is configured the same way:
-
-```yaml
-vanillabp:
-  adapters:
-    camunda7:
-      serialization-format: application/xstream
-      engine-plugins:
-        xstream:
-          plugin-class: org.camunda.xstream.ProcessEnginePlugin
-          properties:
-            encoding: UTF-8
-            allowed-types: my.project.**,other.project.**     # example, see below
-```
-
-Configure the plugin here rather than through whatever mechanism it brings along: this is the one place which
-works the same on Spring Boot and on Quarkus, and it is **per adapter id** - which a side-by-side migration needs,
-where two embedded engines each carry the plugins their models require.
-
-`allowed-types` is not decoration. XStream refuses to deserialize types it was not told about, so an expression
-reading a nested value fails until the aggregate's types are listed - full class names, type hierarchies (prefix
-`<`) or wildcards, as the plugin documents.
-
-A plugin needing more than a constructor without arguments is contributed as a bean instead: every
-`ProcessEnginePlugin` bean of the application is applied to every engine this adapter builds.
-
-```java
-@Produces                                   // Quarkus; a @Bean method on Spring Boot
-@Singleton
-ProcessEnginePlugin somePlugin() {
-
-  return new SomePlugin(somethingItNeeds);
-
-}
-```
-
 `ProcessService#aggregateChanged(aggregate)` writes the shared values at the process instance,
 `aggregateChanged(aggregate, taskId)` at the scope the task runs in. **This is what makes conditional events
 usable on Camunda 7**, since the engine evaluates a waiting condition when a variable of its scope or of a parent
 scope changes. Where your aggregate shares nothing at all, VanillaBP writes a technical variable
 `vanillabpAggregateChanged` holding the time of the push, purely so that a change happens.
+
+What becomes of a value this engine has no variable type for - a nested one, or a number it cannot store as itself -
+is [What becomes of a shared value](What-becomes-of-a-shared-value), together with the `serialization-format`
+property and the dataformat it asks you to put on the classpath.
 
 ### Migrating from an adapter which read the aggregate live
 

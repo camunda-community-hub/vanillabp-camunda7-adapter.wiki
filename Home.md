@@ -18,6 +18,8 @@ only adds what a user of THIS adapter has to know:
    Which operations run after your transaction committed, and what still answers inside it.
 1. [Configuration](Configuration)<br>
    The adapter's keys, what your BPMN model has to look like and what reaches the engine.
+1. [What becomes of a shared value](What-becomes-of-a-shared-value)<br>
+   What this engine stores as itself, the serialization format the rest needs, and what it costs to configure none.
 1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin)<br>
    Camunda's web applications at `/camunda`, on Spring Boot.
 1. [Deviations](Deviations)<br>
