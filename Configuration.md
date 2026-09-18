@@ -395,13 +395,22 @@ the element: `@WorkflowTask(id = "<element id>")` names the element, and one ele
 a listener at once.
 
 One method serves one event of one element, and the event is in the wiring rather than in the method. A
-`@TaskEvent` parameter receives `CREATED` for every listener, whatever the listener's own event is, because
-`TaskEvent.Event` has no value for `start`, `end` or `take`. Where a method has to tell two events apart,
-model two listeners with an expression each and write a method per expression. A `@TaskId` parameter is
+`@TaskEvent` parameter receives `CREATED` whenever the modelled listener fires, whatever event you picked
+for it, and `CANCELED` when the element the listener sits on is canceled. Those are the two events a
+listener knows. Where a method has to tell two of your own listeners apart, model two listeners with an
+expression each and write a method per expression. A `@TaskId` parameter is
 refused while your application starts: a listener is notified and done, so its task can never stay open.
 `TaskException` has nothing to route either, since the engine is in the middle of a transition while the
 listener runs, and a method throwing it gets a message naming that instead of an incident which says
 nothing.
+
+You are told when the element is canceled, and you need no listener of your own for it. An interrupting
+boundary event or a terminating end event takes the element away without a `start` listener ever firing,
+so VanillaBP delivers `CANCELED` to the method serving that listener. A listener you modelled on `end`
+gets none, because this engine fires an END execution listener on a cancellation too and your method
+already hears the moment. A listener on a sequence flow gets none either, because a sequence flow is never
+canceled. A method WITHOUT a `@TaskEvent` parameter subscribes to `CREATED` alone and hears no
+cancellation, so add the parameter where the cancellation matters.
 
 Everything your aggregate shares is written in the engine's own transaction here, so a listener method may
 change the workflow aggregate like a task method does, whatever the listener and whatever its event. On the
