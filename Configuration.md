@@ -519,8 +519,15 @@ property and the dataformat it asks you to put on the classpath.
 Until VanillaBP 2.0 this adapter resolved expressions by reading the workflow aggregate directly, which is why
 workflows started with an older version carry no variables. Those workflows keep running: where the engine has no
 variable of that name, the adapter still reads the aggregate and logs once what it did, naming the attribute and
-the way out. **Version 2.1 removes that fallback.** Two things it also covers, both of which the sharing rules do
-not: an attribute readable only as a field, and an `isX()` method returning something other than `boolean`.
+the way out. Two things it also covers, both of which the sharing rules do not: an attribute readable only as a
+field, and an `isX()` method returning something other than `boolean`.
+
+**The fallback will be removed, and no version is named for that. Ask the VanillaBP team if you need a date.** What
+you can watch instead is in your own log. The adapter names every attribute it answered live, and once an hour
+it says how many workflows the fallback served since the application started. That number falls on its own: a
+workflow stops needing the fallback as soon as it reaches the next point where the adapter writes the shared
+values. A number which keeps growing means new workflows run into the same gap, and then a model of yours reads
+something the aggregate does not share.
 
 While the application starts, the adapter reports the expressions of your models which read a path the engine
 holds nothing at, one WARN each: the element, the expression, the segment the path stops at, what this engine will
@@ -547,7 +554,7 @@ Where the check stops: it reads the DECLARED types of a path and says nothing wh
 `${order.getTotal()}` and `${order.status.name()}` are missing from the report although both stop working on 2.0.
 Those two are LOUD at runtime, an incident naming the expression and the class it looked at, which is why they are
 left to the engine. And the fallback is promised only where it exists: a top-level name is still answered from the
-live aggregate until 2.1, an expression reading past the first dot never was.
+live aggregate, an expression reading past the first dot never was.
 
 The one place variables ARE read is `@TaskParam`: such a parameter is taken from the task's input mapping, which
 is the model handing something over on purpose.
