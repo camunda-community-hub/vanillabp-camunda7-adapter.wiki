@@ -43,6 +43,12 @@ a map or a list. The other is a number this engine has no type for: a `BigDecima
 Those keep their class rather than being widened to a double, which is the value your code holds and the value
 VanillaBP 1 gave your models [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#16-a-number-the-engine-has-no-variable-type-for-keeps-its-class).
 
+### What this adapter tells the startup check
+
+Since VanillaBP 2 the platform looks at the TYPE of every value which travels, while your application starts, and refuses a value whose type may not arrive as what it was unless you declared it. The rule and the property are on [Which types may travel](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#which-types-may-travel).
+
+The platform asks this adapter what Camunda 7 does with a type, and the answer follows the section above. A text, a boolean, an enum and the numbers the engine has a type for survive. A `BigDecimal` and a `BigInteger` are reported as changed: on the way out an expression reads whatever the configured format produced, on the way back the number arrives as the declared type but without the scale it was written with. Everything else is answered with "cannot say", because what an object variable is worth depends on a dataformat VanillaBP does not own. That answer costs a warning and never a failed start.
+
 ## What your application can say about it
 
 Configure a serialization format, and put a Camunda dataformat on the classpath which can provide it. The SPIN JSON
