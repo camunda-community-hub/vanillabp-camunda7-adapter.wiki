@@ -12,6 +12,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [A timer without a zone counts in the JVM's zone](#a-timer-without-a-zone-counts-in-the-jvms-zone)
 1. [An error nobody catches ends the workflow as completed](#an-error-nobody-catches-ends-the-workflow-as-completed)
 1. [An escalation nobody catches is simply dropped](#an-escalation-nobody-catches-is-simply-dropped)
+1. [A transaction subprocess is the engine's alone](#a-transaction-subprocess-is-the-engines-alone)
 1. [No element history at history level `none`](#no-element-history-at-history-level-none)
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
@@ -95,6 +96,24 @@ name and that is all this adapter does with it, and there is no way to raise an 
 code, see
 [an escalation your code cannot raise](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#an-escalation-your-code-cannot-raise).
 So a mistyped escalation code is found by reading the model and in no other way.
+
+## A transaction subprocess is the engine's alone
+
+BPMN's cancel event may be modelled inside a transaction subprocess and nowhere else. VanillaBP has no notion
+of either. Nothing in this adapter asks what kind of container an element sits in. Its deployment checks read the
+processes, the service-like tasks, the user tasks and the start events, and the parse listener hooks the same
+kinds while the engine reads a model.
+A transaction subprocess is not among them, so nothing is added to it and nothing is refused, and a task drawn
+inside one is wired exactly like a task outside it.
+
+The engine does run the construct. Measured on 2026-09-26 against the pinned engine 7.24.0: a transaction
+subprocess holding a cancel end event, with a cancel boundary event attached to it, deploys and executes. The
+cancel end event fires, the flow leaves the subprocess through the boundary event and the workflow carries on
+behind it. So the construct works here, and it works without VanillaBP knowing about it.
+
+The word cancel means something else everywhere else in these wikis, `cancelTask` and
+`WorkflowEnd.Kind.CANCELED` above all, see
+[this cancel is not BPMN's cancel event](https://github.com/vanillabp/adapter-platform-integration/wiki/Starting-workflows#this-cancel-is-not-bpmns-cancel-event).
 
 ## No element history at history level `none`
 
