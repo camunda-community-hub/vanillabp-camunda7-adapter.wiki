@@ -10,6 +10,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [External tasks are not supported](#external-tasks-are-not-supported)
 1. [A job due later waits for the next acquisition cycle](#a-job-due-later-waits-for-the-next-acquisition-cycle)
 1. [A timer without a zone counts in the JVM's zone](#a-timer-without-a-zone-counts-in-the-jvms-zone)
+1. [An escalation nobody catches is simply dropped](#an-escalation-nobody-catches-is-simply-dropped)
 1. [No element history at history level `none`](#no-element-history-at-history-level-none)
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
@@ -54,6 +55,22 @@ it.
 Two ways to make a timer say the same thing everywhere: write the zone or the offset into the value, or work the
 point in time out in your application and share it as an `Instant`, see
 [which time zone a timer counts in](https://github.com/vanillabp/adapter-platform-integration/wiki/Timers#which-time-zone-a-timer-counts-in).
+
+## An escalation nobody catches is simply dropped
+
+BPMN says an escalation is not critical: whatever threw it carries on. What it does not say is what becomes of
+an escalation which finds no catch event. This engine drops it without a word.
+
+Measured on 2026-09-26 against the pinned engine 7.24.0. A process throws an escalation whose code nothing in
+the model catches. The token walks on from the throw event to the end event, the instance completes, no
+incident is created and nothing is logged at WARN or above. The workflow looks exactly like one where nobody
+ever escalated.
+
+Nothing of VanillaBP notices either. An escalation code is prefixed at deployment like a message or a signal
+name and that is all this adapter does with it, and there is no way to raise an escalation from application
+code, see
+[an escalation your code cannot raise](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#an-escalation-your-code-cannot-raise).
+So a mistyped escalation code is found by reading the model and in no other way.
 
 ## No element history at history level `none`
 
