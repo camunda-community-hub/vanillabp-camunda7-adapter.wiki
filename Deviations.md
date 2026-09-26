@@ -10,6 +10,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [External tasks are not supported](#external-tasks-are-not-supported)
 1. [A job due later waits for the next acquisition cycle](#a-job-due-later-waits-for-the-next-acquisition-cycle)
 1. [A timer without a zone counts in the JVM's zone](#a-timer-without-a-zone-counts-in-the-jvms-zone)
+1. [An error nobody catches ends the workflow as completed](#an-error-nobody-catches-ends-the-workflow-as-completed)
 1. [An escalation nobody catches is simply dropped](#an-escalation-nobody-catches-is-simply-dropped)
 1. [No element history at history level `none`](#no-element-history-at-history-level-none)
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
@@ -55,6 +56,29 @@ it.
 Two ways to make a timer say the same thing everywhere: write the zone or the offset into the value, or work the
 point in time out in your application and share it as an `Instant`, see
 [which time zone a timer counts in](https://github.com/vanillabp/adapter-platform-integration/wiki/Timers#which-time-zone-a-timer-counts-in).
+
+## An error nobody catches ends the workflow as completed
+
+BPMN leaves this case open on purpose: what a process does when no activity in the hierarchy catches a thrown
+error is the engine's to decide. VanillaBP hands the error over and never looks back, so what your operators
+see is whatever the engine does. On Camunda 7 they see a workflow which looks finished.
+
+Measured on 2026-09-26 against the pinned engine 7.24.0, with a service task throwing a BPMN error whose code
+no boundary event catches:
+
+- the call which started the workflow returns normally, and so does the task when the job executor runs it,
+- no incident is created, and nothing is logged at WARN or above,
+- the workflow ends at that task. The end event behind it is never reached, and the history records the
+  instance as completed,
+- the end execution listener of the process fires, which is where this adapter reports the end of a workflow
+  from. It carries no delete reason, so a `@WorkflowEnded` method hears the kind `COMPLETED`, and the end event
+  it is told about is the id of the activity which threw rather than an end event.
+
+So an error code nobody catches reads like a workflow which ran to its end, and the only place it can be found
+is the model. Give every code you throw a boundary event, or catch the ones you do not expect at the outermost
+activity and let the model decide what happens then, see
+[where that error goes](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#where-that-error-goes).
+A cluster does not have to answer the same way: Camunda 8 leaves an incident for this case.
 
 ## An escalation nobody catches is simply dropped
 
