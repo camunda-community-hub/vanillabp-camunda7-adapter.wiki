@@ -15,8 +15,9 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
 1. [Decision tables](#decision-tables)<br>
    How a business rule task finds the decision your module brought, and what the result looks like to your code.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
-   The shared values as process variables, when they are written, and what a workflow started under VanillaBP 1
-   still reads. What this engine makes of a value it has no type for is a page of its own,
+   The shared values as process variables, when they are written, where the name of a workflow is kept, and what
+   a workflow started under VanillaBP 1 still reads. What this engine makes of a value it has no type for is a
+   page of its own,
    [What becomes of a shared value](What-becomes-of-a-shared-value).
 1. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
    What the three name-clash-avoidance modes deploy on Camunda 7, what this engine asks for in return,
@@ -522,6 +523,26 @@ scope changes. Where your aggregate shares nothing at all, VanillaBP writes a te
 What becomes of a value this engine has no variable type for - a nested one, or a number it cannot store as itself -
 is [What becomes of a shared value](What-becomes-of-a-shared-value), together with the `serialization-format`
 property and the dataformat it asks you to put on the classpath.
+
+### Where the name of a workflow is kept
+
+Camunda 7 has a business key, and that is where this adapter keeps the name of a workflow. The name is the id of
+your workflow aggregate. Your application assigns it and the engine only holds it. What VanillaBP makes of the
+name it finds in a key is the platform's rule and is written down there:
+[Starting workflows](https://github.com/vanillabp/adapter-platform-integration/wiki/Starting-workflows#how-vanillabp-tells-the-two-apart).
+
+With Cockpit open that makes one search enough: an instance found by its business key is the workflow of the
+aggregate carrying that id. The value is the same on every version of your models. It is also the same for a
+workflow you took over from VanillaBP 1, which carries its id in the business key and in no variable at all.
+
+The key is written wherever a workflow starts. Your own start writes the aggregate's id into it. A workflow the
+engine started on its own arrives with no key, your `@WorkflowStartedByBpms` method names it, and the adapter
+writes that name into the key in the same transaction which created the instance. That is worth an INFO line,
+once per workflow: the application would otherwise hear of the workflow only when its first task arrives.
+
+A key somebody else chose is refused. The instance then carries a name no workflow aggregate of yours has, the
+start fails with a message naming that key and both ways out, and the engine does with the failure what it does
+with any failing listener.
 
 ### Migrating from an adapter which read the aggregate live
 
