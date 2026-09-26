@@ -9,6 +9,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 
 1. [External tasks are not supported](#external-tasks-are-not-supported)
 1. [A job due later waits for the next acquisition cycle](#a-job-due-later-waits-for-the-next-acquisition-cycle)
+1. [A timer without a zone counts in the JVM's zone](#a-timer-without-a-zone-counts-in-the-jvms-zone)
 1. [No element history at history level `none`](#no-element-history-at-history-level-none)
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
@@ -32,6 +33,27 @@ for the due date instead, which also stops the polling of an idle application; t
 replacing the timing of an engine is not done to an application which did not ask. The operator has to add one
 database index for it, and VanillaBP's own outbox keeps polling either way.
 [Details](Configuration#letting-an-idle-engine-go-quiet)
+
+## A timer without a zone counts in the JVM's zone
+
+A workflow module is meant to behave the same on every BPMS, and a timer is one place where it does not. Nothing
+in this adapter sets a time zone or a clock on the engine, so the engine reads a timer value the way a Java
+program reads a date: a value naming no zone is read in the zone the JVM runs in.
+
+Measured on 2026-09-26 against the pinned engine 7.24.0, through the engine's own `DueDateBusinessCalendar`. The
+`timeDate` value `2026-12-24T09:00:00` becomes 03:30 UTC in a JVM on `Asia/Kolkata` and 09:00 UTC in one on
+`Europe/Dublin`. The same value written as `2026-12-24T09:00:00+02:00` becomes 07:00 UTC in both, so an offset or
+a zone in the value settles the question.
+
+A duration counts in wall-clock time here rather than in absolute hours. Measured the same day: with the engine
+clock on 2026-10-24 at 12:00 in `Europe/Berlin`, a `timeDuration` of `P1D` comes due on 2026-10-25 at 12:00 local
+time, which is 25 hours later because the autumn change falls in between. That is convenient for a business
+deadline, and it is the JVM's zone which decides it, so a container moved to another zone moves the deadline with
+it.
+
+Two ways to make a timer say the same thing everywhere: write the zone or the offset into the value, or work the
+point in time out in your application and share it as an `Instant`, see
+[which time zone a timer counts in](https://github.com/vanillabp/adapter-platform-integration/wiki/Timers#which-time-zone-a-timer-counts-in).
 
 ## No element history at history level `none`
 
