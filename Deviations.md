@@ -16,6 +16,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [No element history at history level `none`](#no-element-history-at-history-level-none)
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
+1. [Compensation handlers are undone in no guaranteed order](#compensation-handlers-are-undone-in-no-guaranteed-order)
 1. [Quarkus: JVM mode only](#quarkus-jvm-mode-only)
 1. [Quarkus: no Cockpit, Tasklist and Admin](#quarkus-no-cockpit-tasklist-and-admin)
 
@@ -139,6 +140,26 @@ VanillaBP measures how long a task left open by a `@TaskId` handler has been wai
 [an open task and how old it is](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#an-open-task-and-how-old-it-is).
 This engine holds such a task as a waiting execution rather than as a lock somebody renews, so there is nothing for
 the adapter to stop doing and no incident to raise instead: the report is all that happens here.
+
+## Compensation handlers are undone in no guaranteed order
+
+BPMN asks for the reverse order here. Default compensation undoes the activities in the opposite order of the one
+they ran in, and this engine tries to: it sorts the compensation subscriptions by the time they were created and
+signals them newest first. It misses when two activities were compensated within the same millisecond. That time is
+a `java.util.Date` and the sort is stable, so the two subscriptions keep the order the activities ran in. Measured
+on 7.24, the same test produced both orders within an hour, depending on whether the clock ticked between the two
+activities. So where the undoing only works in one order, the model has to draw that order.
+
+What the engine does keep to is that the handlers run one after the other. It creates a compensating execution per
+handler first and then signals them one at a time, so the second handler starts once the first one returned. The
+`asyncBefore` this adapter writes on every service task does not reach a compensation handler: the engine starts
+one outside the normal flow, where no job is created, and the whole compensation runs in the transaction of the
+throw event.
+
+Both tokens exist from the moment the throw event runs all the same, which is why the deployment reports
+compensation as [two writers on one workflow aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#two-writers-on-one-aggregate).
+A handler which waits, a user task among them, keeps its token while the next handler is started, and your
+application may then complete two of them in transactions which overlap.
 
 ## Quarkus: JVM mode only
 
