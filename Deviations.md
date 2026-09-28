@@ -17,6 +17,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
 1. [Compensation handlers are undone in no guaranteed order](#compensation-handlers-are-undone-in-no-guaranteed-order)
+1. [A standard loop is ignored rather than refused](#a-standard-loop-is-ignored-rather-than-refused)
 1. [Quarkus: JVM mode only](#quarkus-jvm-mode-only)
 1. [Quarkus: no Cockpit, Tasklist and Admin](#quarkus-no-cockpit-tasklist-and-admin)
 
@@ -160,6 +161,25 @@ Both tokens exist from the moment the throw event runs all the same, which is wh
 compensation as [two writers on one workflow aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#two-writers-on-one-aggregate).
 A handler which waits, a user task among them, keeps its token while the next handler is started, and your
 application may then complete two of them in transactions which overlap.
+
+## A standard loop is ignored rather than refused
+
+Camunda 7 has no standard loop either. An activity carrying `standardLoopCharacteristics`, the marker a modeller
+draws to repeat one activity while a condition holds, deploys without a word and then runs exactly once. Measured
+on 7.24 with a loop condition of `${true}` and a loop maximum of 3: the activity ran once, the workflow ran to its
+end, and the engine wrote nothing above DEBUG about any of it. The string appears in `camunda-engine` only in the
+BPMN schema file the jar ships, in no class of it, and `BpmnParse` reads `multiInstanceLoopCharacteristics` alone.
+
+So this is not something one engine does differently from the other. Neither implements the marker and both keep
+quiet about it, which is why the same entry stands on the
+[Camunda 8 Deviations page](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#a-standard-loop-is-ignored-rather-than-refused).
+A model which counts on the marker does its work once and moves on, which is the kind of deviation somebody finds
+in production.
+
+The adapter does not look at the marker today. Repeat an activity with a loop in the sequence flow, or turn it into
+a multi-instance activity, where `@MultiInstanceElement`, `@MultiInstanceIndex` and `@MultiInstanceTotal` do work.
+Closed by a check while deploying which refuses such a model, names the element and says which form carries
+instead.
 
 ## Quarkus: JVM mode only
 
