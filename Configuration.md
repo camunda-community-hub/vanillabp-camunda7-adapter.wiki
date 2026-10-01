@@ -309,9 +309,12 @@ workflow either: Camunda 7 keeps them in the executions of the calling process, 
 the called process passes them the way it passes any other variable. What ends at that boundary is what the
 adapter reports, and it ends there because this is where the two business cases can be told apart.
 
-A call activity which names the process to call in an expression ends the reading as well. The process behind it
-is known while your workflow runs and not while it is deployed, which is too late to ask whether it shares the
-aggregate.
+A call activity which names the process to call in an expression is read too. The process behind it is chosen
+while your workflow runs, so the adapter asks about the aggregate then instead of while the model is deployed.
+Your model needs nothing for that and it does not matter which of the two ways names the called process. What
+does stay with the deployment is the answer for a call activity which spells the called process out: a workflow
+standing in an older version of a process keeps the answer that version was deployed with, which is the answer
+the workflows in it were started under.
 
 One level cannot be answered whatever the adapter does, and your application hears about it while it boots. The
 item of an iteration is the variable named by `camunda:elementVariable`, so a multi-instance element whose model
