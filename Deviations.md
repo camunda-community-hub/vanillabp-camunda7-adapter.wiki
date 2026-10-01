@@ -17,6 +17,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
 1. [Compensation handlers are undone in no guaranteed order](#compensation-handlers-are-undone-in-no-guaranteed-order)
+1. [A compensation runs in one transaction](#a-compensation-runs-in-one-transaction)
 1. [A standard loop is ignored rather than refused](#a-standard-loop-is-ignored-rather-than-refused)
 1. [Quarkus: JVM mode only](#quarkus-jvm-mode-only)
 1. [Quarkus: no Cockpit, Tasklist and Admin](#quarkus-no-cockpit-tasklist-and-admin)
@@ -152,15 +153,43 @@ on 7.24, the same test produced both orders within an hour, depending on whether
 activities. So where the undoing only works in one order, the model has to draw that order.
 
 What the engine does keep to is that the handlers run one after the other. It creates a compensating execution per
-handler first and then signals them one at a time, so the second handler starts once the first one returned. The
-`asyncBefore` this adapter writes on every service task does not reach a compensation handler: the engine starts
-one outside the normal flow, where no job is created, and the whole compensation runs in the transaction of the
-throw event.
+handler first and then signals them one at a time, so the second handler starts once the first one returned. They
+also share one transaction, see [A compensation runs in one transaction](#a-compensation-runs-in-one-transaction).
 
 Both tokens exist from the moment the throw event runs all the same, which is why the deployment reports
 compensation as [two writers on one workflow aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#two-writers-on-one-aggregate).
 A handler which waits, a user task among them, keeps its token while the next handler is started, and your
 application may then complete two of them in transactions which overlap.
+
+## A compensation runs in one transaction
+
+Every service-like task of a model gets a job here and therefore a transaction of its own, and a compensation
+handler is the one place where the engine does not follow. It starts such a handler outside the normal flow, where
+no job is created, so every handler a throw event starts runs in the transaction of that throw event. This adapter
+writes `asyncBefore` on the handler like on any other service task and the engine ignores it there.
+
+Measured on 2026-10-01 against the pinned engine 7.24.0, with a throw event compensating two finished service
+tasks:
+
+- both handlers ran in the same command context, which is the engine's own unit of work, and ONE commit covered
+  the two of them,
+- the two activities they compensated ran in a transaction each, so the flags do work where the engine makes a job
+  of an activity,
+- the workflow never held more than one job at a time, and with the job executor running both handlers ran on one
+  thread,
+- a handler which threw sent the other one back to work. The engine rolled the whole compensation back, counted
+  one retry off the single job and ran both handlers again on the next attempt.
+
+So five handlers and their side effects share one transaction, and the work of the first four is only as safe as
+the fifth. The deployment says so for every compensation throw event it finds, naming the event and the handlers
+it starts, and it is a warning rather than a refusal: the model is right and no flag of this adapter changes what
+the engine does.
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#5-the-adapter-changes-the-bpmn-it-deploys-and-only-in-ways-the-models-author-can-predict)
+[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#a-compensation-runs-in-one-transaction)
+
+What you can change is the handler. Write it so that running it twice does no harm, and keep work this engine
+cannot roll back, a call to another system above all, out of it. Camunda 8 hands out a job per handler and is
+expected to answer differently, which is not measured yet.
 
 ## A standard loop is ignored rather than refused
 
