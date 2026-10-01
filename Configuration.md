@@ -489,8 +489,11 @@ wired by an expression is an ordinary VanillaBP task and is validated like a ser
 And under
 [`name-clash-avoidance: use-prefix`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided)
 the decision ids of your files are rewritten like the process ids, and the `camunda:decisionRef` of the tasks
-calling them is rewritten with them, so both sides keep naming the same decision. A `decisionRef` given as an
-expression stays untouched, and a task pointing at a decision your module does NOT deploy breaks under that mode:
+calling them is rewritten with them, so both sides keep naming the same decision. A `decisionRef` you write as an
+expression gets the prefix in front of it, so `${whichDecision}` reaches the engine as
+`my-module__${whichDecision}` and your expression still picks a decision of your module. Camunda 7 reads the
+attribute as one expression and composes the id from both parts, which is what a `camunda:calledElement` written
+as an expression does as well. A task pointing at a decision your module does NOT deploy breaks under that mode:
 the reference is renamed here, the decision in the engine is not. Deploy the decision with the module, or stay
 with the tenant isolation of `by-adapter`.
 
