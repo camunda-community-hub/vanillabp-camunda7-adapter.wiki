@@ -294,6 +294,10 @@ iterates. Camunda 7 keeps the item, the index and the total of an iteration in t
 below, so the adapter reads them from the execution your task runs on and from every execution above it. Nothing
 has to be modelled for that and no variable has to be passed.
 
+Every kind of task reads them, a user task included. Your method hears about a user task from a task listener, and
+the task the engine hands that listener names the execution the task waits on, so a user task inside a
+multi-instance element is told what a service task in its place would be told.
+
 The reading does not stop at the process your task is drawn in. Where a call activity started that process, the
 adapter carries on in the calling process and reports every level it finds on the way, the outermost first. So a
 task of a called process can ask for the multi-instance element of its caller, over as many call activities as
