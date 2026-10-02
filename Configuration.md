@@ -741,7 +741,7 @@ VanillaBP remembers task deliveries so a repeated one does not run the `@Workflo
 delivery](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)).
 On the default datasource Camunda 7 needs none of it: the handler runs INSIDE the engine's own transaction, so
 aggregate changes and engine state commit or roll back together, and a job the engine delivers again proves that
-nothing was committed. There is no result to remember, and the record would cost a store access per task.
+nothing was committed. There is no result to remember there.
 
 On an engine with its **own** datasource the two commits are no longer one: your aggregate is committed before the
 engine's job is, and a job which fails afterwards is handed out again with that work in place. There the adapter
@@ -759,7 +759,11 @@ which matters the day you replace that engine's schema while keeping the adapter
 record of the old schema can answer a delivery of the new one. What to do then is the same step every rebuilt
 backend needs, and it is written once on the platform wiki
 ([replacing the backend of a BPMS](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again)).
-On the default datasource nothing of this applies, because no record is written there in the first place.
+On the default datasource no job id is ever written down, so nothing of this applies there. A record IS written
+there, one per delivery, and it answers no repetition: what it holds is the adapter id and the kind of id the task
+id is, which is what a later call about that task reads. Such a record is not renewed, so it lives for
+`vanillabp.delivery.retention` counted from the moment your handler ran. The same holds for a user-task
+notification on either datasource.
 
 ### There is no `fetch-variables` here
 

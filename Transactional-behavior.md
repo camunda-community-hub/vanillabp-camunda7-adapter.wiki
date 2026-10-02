@@ -67,6 +67,10 @@ While the engine shares your datasource it still **delivers** tasks inside its o
 engine retries proves that nothing was committed. That is why nothing is deduplicated there, see
 [Configuration](Configuration). [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#6-a-task-handler-runs-inside-the-engines-own-job-transaction)
 
+VanillaBP still writes a record of such a delivery, and that record answers no repetition. It says which BPMS holds
+the task and which kind of id its id is, which is what a later call about that task reads: see
+[what a record of a delivery is for](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again).
+
 ## What an engine on its own datasource changes here
 
 An engine configured with a [`data-source-name`](Configuration#choosing-the-datasource) of its own cannot join your
@@ -105,7 +109,13 @@ turning deduplication off.
 A user task gets no job for itself: one transaction creates every user task the token reaches, so the job would
 name several notifications and the second would read as a repetition of the first. What is unique per task is
 generated while the task is created and does not survive the rollback which produces the repetition. So a handler
-notified about a created or cancelled user task carries the repetition itself.
+notified about a created or cancelled user task carries the repetition itself, in both datasource modes.
+
+A record of that delivery is written all the same. It deduplicates nothing, and it tells a later caller that the id
+belongs to a user task: `completeTask` called with the id of a user task is answered with the method it should have
+called, instead of a list of guesses. The record lives as long as `vanillabp.delivery.retention` allows, counted
+from the moment your handler ran, because no redelivery arrives to move it on. A user task open longer than that
+loses its record, and a wrong call about it gets the list of guesses again.
 
 ### What happens outside your transaction stays yours
 
