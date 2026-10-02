@@ -65,11 +65,12 @@ data rolls back, a ghost progress. Through the outbox the operation is simply **
 While the engine shares your datasource it still **delivers** tasks inside its own transaction: your
 `@WorkflowTask` method, the aggregate it changes and the engine's state commit or roll back together, and a job the
 engine retries proves that nothing was committed. That is why nothing is deduplicated there, see
-[Configuration](Configuration). [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#6-a-task-handler-runs-inside-the-engines-own-job-transaction)
+[Configuration](Configuration). [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#6-a-task-handler-runs-inside-the-engines-own-job-transaction---the-delivery-record-part-superseded-by-decision-39)
 
 VanillaBP still writes a record of such a delivery, and that record answers no repetition. It says which BPMS holds
 the task and which kind of id its id is, which is what a later call about that task reads: see
 [what a record of a delivery is for](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-repeated-delivery-does-not-run-your-handler-again).
+[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#39-a-delivery-is-recorded-in-both-datasource-modes-and-only-the-deduplication-differs)
 
 ## What an engine on its own datasource changes here
 
