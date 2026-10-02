@@ -49,6 +49,12 @@ Since VanillaBP 2 the platform looks at the TYPE of every value which travels, w
 
 The platform asks this adapter what Camunda 7 does with a type, and the answer follows the section above. A text, a boolean, an enum and the numbers the engine has a type for survive. A `BigDecimal` and a `BigInteger` are reported as changed: on the way out an expression reads whatever the configured format produced, on the way back the number arrives as the declared type but without the scale it was written with. Everything else is answered with "cannot say", because what an object variable is worth depends on a dataformat VanillaBP does not own. That answer costs a warning and never a failed start.
 
+The same check has a second half, and that one is about the expressions in your models rather than the values which travel. Camunda 7 evaluates JUEL, so an expression is what sits between `${` and `}` or between `#{` and `}`, and the rest of an attribute is text. `R3/${firstRun}/PT${pauseHours}H` carries two expressions, and `PT1H` carries none.
+
+The adapter reads the places where Camunda 7 lets an expression decide something quietly: the condition of a sequence flow, the condition of a conditional event, the definition of a timer, and the cardinality, the collection and the completion condition of a multi-instance element. Each one goes to the core with the element it sits in and the text JUEL evaluates, and the core says what it costs. An expression walking a path or calling a method is warned about, one which computes is noticed, and one which names a single variable is what VanillaBP recommends and is quoted nowhere. A process whose expressions are all of that last kind says nothing at all. The pattern the message asks for is [Decoupling BPMN from the data model](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#decoupling-bpmn-from-the-data-model), and `accept-expressions-in-the-model` is how you say that a process means its expressions the way they are written.
+
+What the check reads is the model this version of your application deploys. The engine still holds the older versions, and workflows are still running on them, but those models are not read for this: a model in the engine cannot be edited any more, so a message about it would ask for work nobody can do.
+
 ## What your application can say about it
 
 Configure a serialization format, and put a Camunda dataformat on the classpath which can provide it. The SPIN JSON
