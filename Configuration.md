@@ -550,6 +550,12 @@ engine started on its own arrives with no key, your `@WorkflowStartedByBpms` met
 writes that name into the key in the same transaction which created the instance. That is worth an INFO line,
 once per workflow: the application would otherwise hear of the workflow only when its first task arrives.
 
+A called process arrives with no key as well, where a call activity named it in an expression. Nothing could be
+written onto such a call activity while the model was deployed, so the adapter asks while your workflow runs
+whether the called process works on the aggregate of its caller. Where it does, the instance goes by the caller's
+name. No `@WorkflowStartedByBpms` method is asked for there and no INFO line is written, because this is the same
+business case and not a start of its own.
+
 A key somebody else chose is refused. The instance then carries a name no workflow aggregate of yours has, the
 start fails with a message naming that key and both ways out, and the engine does with the failure what it does
 with any failing listener.
