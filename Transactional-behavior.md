@@ -29,7 +29,7 @@ for free. So these still fail where you made the call, not in a log file later:
 | `completeTask` / `cancelTask` | the task (the parked execution) still exists |
 | `completeUserTask` / `cancelUserTask` | the user task still exists |
 | `correlateMessage` | an execution of this workflow waits for that message, and with a correlation id: that it expects exactly this one |
-| `startWorkflowByMessage` | a message start event of that name is deployed |
+| `startWorkflowByMessage` | the process of your `ProcessService` has a message start event of that name |
 | `startWorkflow` | nothing, there is no state yet to check |
 
 ## Why it is worth the change

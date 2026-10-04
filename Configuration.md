@@ -9,9 +9,9 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
 1. [The adapter's properties](#the-adapters-properties)<br>
    Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, letting an idle engine go quiet, and creating the engine tables yourself.
 1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)<br>
-   What your model has to carry so this engine wires it, what the adapter puts in for you, what a task of a
-   called process is told about the iteration it runs in, and the listeners it serves only where you ask for
-   it.
+   What your model has to carry so this engine wires it, what the adapter puts in for you, which process a
+   message starts, what a task of a called process is told about the iteration it runs in, and the listeners
+   it serves only where you ask for it.
 1. [Decision tables](#decision-tables)<br>
    How a business rule task finds the decision your module brought, and what the result looks like to your code.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
@@ -241,7 +241,7 @@ the model:
 | a task whose method declares `@TaskId` | the **Delegate expression** `${myAsyncTask}` | an *Expression* task completes when the expression returns and could never stay open, so the application does not start: the message names the task, the process, the module and this remedy |
 | user task | the **`camunda:formKey`** | a matching `@WorkflowTask` method is an optional notification handler |
 | message catch event, message boundary event, receive task | the message name | nothing else has to be modelled: the adapter correlates by business key |
-| message start event | the message name | `startWorkflowByMessage` uses the engine's `correlateStartMessage()` |
+| message start event | the message name | `startWorkflowByMessage` starts only the process of its own `ProcessService`, see [A message starts its own process](#a-message-starts-its-own-process) |
 | business rule task calling a decision | **nothing** | it names a `camunda:decisionRef` instead, and the engine serves it: no `@WorkflowTask` method is expected, see [Decision tables](#decision-tables) |
 | an execution listener you modelled | the **Expression** or the **Delegate expression** | served only where `allow-listeners` says so, one method per listener, see [Listeners somebody modelled](#listeners-somebody-modelled) |
 
@@ -286,6 +286,25 @@ than process variables is the source of truth:
   with every delivery, and a boundary of
   [`@WorkflowTask(version = ...)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#versions-of-a-process)
   may also name the model's `camunda:versionTag`.
+
+### A message starts its own process
+
+`startWorkflowByMessage` starts the process of the `ProcessService` you call, and no other. VanillaBP checks the
+name before anything is saved: this adapter tells it which messages start each process while your application
+boots. A message which does not start that process fails with an `IllegalArgumentException`, which names the
+messages which do.
+
+The adapter keeps the same rule on its own as well. The correlation names the process definition this boot
+deployed, or the newest one where your model had not changed. So even a message VanillaBP could not check starts
+no other process.
+
+Version 1 did it differently. It handed the message to the engine, and every process with a start event for that
+message started, whichever `ProcessService` you called. If your code starts a process through the `ProcessService`
+of another process, call the `ProcessService` of the process the message is meant for.
+
+Give a message start event a plain name. Camunda 7 compares the name as the model writes it once the correlation
+names a definition. A name which is an expression, such as `${orderMessage}`, therefore never matches, and the
+call fails before your transaction commits.
 
 ### The iteration a called process runs in
 
