@@ -528,7 +528,7 @@ with the tenant isolation of `by-adapter`.
 **Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares like every other BPMS: the values
 of your workflow aggregate are written as Camunda process variables, and the engine evaluates its expressions
 against those variables. Being embedded is no reason to do it differently - a model which reads something else
-works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables)
+works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables)
 
 What is shared follows the platform's rules (see
 [workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)):
@@ -627,7 +627,7 @@ is the model handing something over on purpose.
 ## Keeping workflow modules apart
 
 How the modules are kept apart is decided by the
-[name-clash-avoidance mode](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided) [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#3-workflow-modules-are-kept-apart-by-scoping-the-identifiers):
+[name-clash-avoidance mode](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules#how-name-clashes-are-avoided) [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#3-workflow-modules-are-kept-apart-by-scoping-the-identifiers):
 
 | Mode | Deployment |
 |---|---|
@@ -697,7 +697,7 @@ A mode keeps the workflow modules of YOUR application apart. It says nothing abo
 into the same engine before you, and from then on the engine alone decides which side a start or a message reaches.
 So every start asks, once per workflow module and right after the deployment, and what comes back is a WARN naming
 both sides and the change which frees the name.
-[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#17-the-engine-answers-for-a-process-id-and-a-decision-id-and-the-deployment-stamp-is-only-a-hint)
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#17-the-engine-answers-for-a-process-id-and-a-decision-id-and-the-deployment-stamp-is-only-a-hint)
 
 The engine answers for two of your identifiers, and they are the two it keeps in its repository:
 
@@ -865,7 +865,7 @@ An unknown `data-source-name` and two adapter ids sharing one datasource fail th
 then reads and writes `NEW_ACT_*` instead of `ACT_*` in the very same database. Everything the engine does at
 runtime honors the prefix. Creating the tables does not, and Camunda says so itself: with a prefix configured,
 `database-schema-update` creates the tables under their DEFAULT names, because the statements shipped with the
-engine carry those names in every dialect. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#7-table-prefix-says-the-tables-are-already-there)
+engine carry those names in every dialect. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#7-table-prefix-says-the-tables-are-already-there)
 
 So a prefixed id runs on a schema you brought:
 
@@ -901,7 +901,7 @@ needs, with the engine at hand and no extra configuration: which versions of a p
 holds, the model of each of them (through the repository service) and how many workflows
 still run on one (through the runtime service). Fading a version out with
 `vanillabp.adapters.<id>.outfaded-versions` therefore always knows what it leaves behind
-here. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#10-a-start-asks-the-engine-for-numbers-and-asks-as-many-of-them-on-the-last-day-as-on-the-first)
+here. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#10-a-start-asks-the-engine-for-numbers-and-asks-as-many-of-them-on-the-last-day-as-on-the-first)
 
 Reading those models is also what lets you be warned about an older version whose parallel
 branches write one workflow aggregate: a parallel gateway your newest model dropped keeps forking
@@ -933,7 +933,7 @@ Reading the models is what makes this exact rather than approximate. A task wire
 `camunda:expression` completes when your handler returns, one wired by
 `camunda:delegateExpression` can stay open for a `@TaskId` method, and only the model of that
 version says which of the two a task is.
-[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#13-the-workflows-of-a-renamed-process-are-served-from-the-models-the-engine-still-holds)
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#13-the-workflows-of-a-renamed-process-are-served-from-the-models-the-engine-still-holds)
 
 The engine also keeps STARTING workflows under the old id on its own: the timer of its latest
 version keeps firing, and its signal subscription keeps matching a broadcast. Those starts stay
@@ -942,7 +942,7 @@ the plain signal name, read from the engine's own copy of the model), the task a
 event runs, and the end reaches `@WorkflowEnded`. If firing on is not what you want after the
 rename, remove the timer respectively signal start from the model and deploy that under the old
 id once, which is the same move the recipe below uses to end the rename.
-[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#15-a-check-reads-the-engines-models-without-asking-who-deployed-them)
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#15-a-check-reads-the-engines-models-without-asking-who-deployed-them)
 
 Because the engine keeps starting them, VanillaBP also judges the `@WorkflowStartedByBpms`
 methods you keep for the declared id: the adapter reads the start events of every version the
@@ -974,7 +974,7 @@ Deleting a process definition really removes it here, so the check stops reporti
 itself. Suspending it does not. A suspended definition comes back the moment somebody resumes it,
 its workflows never went away, and a `@WorkflowTask` method missing for one of their tasks is still
 missing afterwards - so the check counts a suspended version like every other one, and no
-configuration key changes that. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#12-a-suspended-process-definition-counts-and-the-only-way-past-it-is-a-system-property)
+configuration key changes that. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#12-a-suspended-process-definition-counts-and-the-only-way-past-it-is-a-system-property)
 
 ### The emergency exit `vanillabp.ignore-suspended-process-definitions`
 

@@ -1,6 +1,6 @@
 Where this adapter does not deliver what VanillaBP's platform-wide contract promises. Each entry names the gap and,
 where there is one, what will close it. The full explanation lives in the adapter's
-[`README.md`](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md), which is
+[`README.md`](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md), which is
 linked per entry.
 
 Everything not listed here works as the [VanillaBP wiki](https://github.com/vanillabp/adapter-platform-integration/wiki)
@@ -28,7 +28,7 @@ A service task wired by `camunda:topic` is not served: this adapter delivers tas
 execution, not through the external-task API. No timeline yet. Deploying such a task is refused with a guiding
 message; meeting one in a version the engine ALREADY holds is a warning naming the version, because that model
 is only being read and nobody can change it any more.
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#external-tasks)
+[Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#external-tasks)
 
 ## A job due later waits for the next acquisition cycle
 
@@ -123,7 +123,7 @@ The word cancel means something else everywhere else in these wikis, `cancelTask
 An engine configured with history level `none` records no activities, so `getWorkflowHistory` reports the
 definition the workflow runs on and a `null` element history, the SPI's documented "not supported by the
 underlying BPMS". This follows your engine's history configuration and is resolved by raising it.
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#viewing-workflows)
+[Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#viewing-workflows)
 
 ## A `@WorkflowTask` method matching no task is not reported
 
@@ -184,8 +184,8 @@ So five handlers and their side effects share one transaction, and the work of t
 the fifth. The deployment says so for every compensation throw event it finds, naming the event and the handlers
 it starts, and it is a warning rather than a refusal: the model is right and no flag of this adapter changes what
 the engine does.
-[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#5-the-adapter-changes-the-bpmn-it-deploys-and-only-in-ways-the-models-author-can-predict)
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#a-compensation-runs-in-one-transaction)
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#5-the-adapter-changes-the-bpmn-it-deploys-and-only-in-ways-the-models-author-can-predict)
+[Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#a-compensation-runs-in-one-transaction)
 
 What you can change is the handler. Write it so that running it twice does no harm, and keep work this engine
 cannot roll back, a call to another system above all, out of it. Camunda 8 hands out a job per handler and is
@@ -215,10 +215,10 @@ instead.
 The Quarkus extension does not support native images. The engine stack (MyBatis, JUEL, scripting, reflective
 delegate instantiation) is reflection-heavy, Camunda never supported native images and neither do the forks, so
 this will not change.
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#quarkus-jvm-mode-only)
+[Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#quarkus-jvm-mode-only)
 
 ## Quarkus: no Cockpit, Tasklist and Admin
 
 Camunda's web applications are a servlet application built on Spring, so
 [they run on Spring Boot only](Cockpit-Tasklist-and-Admin). Nothing equivalent is planned for Quarkus.
-[Details](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#camundas-web-applications)
+[Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#camundas-web-applications)

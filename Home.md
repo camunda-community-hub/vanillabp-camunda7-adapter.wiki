@@ -31,12 +31,6 @@ only adds what a user of THIS adapter has to know:
 1. [Extending the adapter](Extending-the-adapter)<br>
    For an extension running inside the engine: where its hooks go and what the adapter answers.
 
-**Two GitHub organisations?** This wiki lives at `camunda-community-hub/vanillabp-camunda7-adapter`, which is
-where a user of the adapter is sent. The source code of version 2 is still at
-[vanillabp/camunda7-adapter](https://github.com/vanillabp/camunda7-adapter), which is where the **(why)** links
-into `DECISIONS.md` point. It follows the wiki to the community hub once the release process for that
-organisation is set up, and the links move with it.
-
 **Coming from VanillaBP 1?** The keys of the version-1 Camunda 7 adapter and what they became are in the platform
 wiki, key by key, together with the behaviours which changed underneath:
 [Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1). This wiki describes version 2 and does not repeat the mapping.
@@ -116,7 +110,7 @@ A `DataSource` and a transaction manager must be present: a Camunda 7 applicatio
 ## What the adapter changes in the BPMN it deploys
 
 The BPMN files you write are not what the engine gets: the adapter prepares them while deploying. Nothing of this
-changes the model in your repository. [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#5-the-adapter-changes-the-bpmn-it-deploys-and-only-in-ways-the-models-author-can-predict)
+changes the model in your repository. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#5-the-adapter-changes-the-bpmn-it-deploys-and-only-in-ways-the-models-author-can-predict)
 
 - **Listeners** are attached where VanillaBP needs to hear from the engine (task lifecycle, every start event of a
   process, the end of a workflow).

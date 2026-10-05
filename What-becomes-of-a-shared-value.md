@@ -18,7 +18,7 @@ and the [Process-Engine-API](https://github.com/vanillabp/process-engine-api-ada
    Java serialization, what it charges for a blob in Cockpit, and the cheaper way round all of it.
 
 This page is about the way out. What a `@TaskParam` of your method reads back is the way in, and it is written down
-in [What a `@TaskParam` reads here](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#what-a-taskparam-reads-here).
+in [What a `@TaskParam` reads here](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#what-a-taskparam-reads-here).
 When the values are handed over is [What reaches the engine](Configuration#what-reaches-the-engine).
 
 ## What the platform decided before the BPMS sees anything
@@ -41,7 +41,7 @@ Everything else becomes an object variable, and **an object variable is stored i
 engine is told to use**. Two kinds of value end up there. One is a nested value, which after the flattening above is
 a map or a list. The other is a number this engine has no type for: a `BigDecimal`, a `BigInteger` or a `Float`.
 Those keep their class rather than being widened to a double, which is the value your code holds and the value
-VanillaBP 1 gave your models [(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#16-a-number-the-engine-has-no-variable-type-for-keeps-its-class).
+VanillaBP 1 gave your models [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#16-a-number-the-engine-has-no-variable-type-for-keeps-its-class).
 
 ### What this adapter tells the startup check
 
@@ -163,7 +163,7 @@ which keeps the scale and the warning disappears.
 ## What it costs to configure nothing
 
 Without a format the engine falls back to its own default, Java serialization, and that is a bad place to end up
-[(why)](https://github.com/vanillabp/camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#9-a-nested-shared-value-travels-in-the-engines-own-serialization-format):
 
 - Cockpit shows a base64 blob instead of the data, so nobody operating the workflows can read what a decision was
   made on;
