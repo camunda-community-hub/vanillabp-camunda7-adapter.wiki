@@ -442,7 +442,7 @@ cancellation, so add the parameter where the cancellation matters.
 
 Everything your aggregate shares is written in the engine's own transaction here, so a listener method may
 change the workflow aggregate like a task method does, whatever the listener and whatever its event. On the
-[Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
+[Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-bpmn-model-for-camunda-8)
 only an execution listener on `end` writes that way: a `start` execution listener and a task listener leave
 the process instance as it was, and what such a method changed reaches that cluster at the next sync point
 of the workflow. Read that page too before you model a listener into something meant to run on both.

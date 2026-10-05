@@ -203,7 +203,7 @@ BPMN schema file the jar ships, in no class of it, and `BpmnParse` reads `multiI
 
 So this is not something one engine does differently from the other. Neither implements the marker and both keep
 quiet about it, which is why the same entry stands on the
-[Camunda 8 Deviations page](https://github.com/vanillabp/camunda8-adapter/wiki/Deviations#a-standard-loop-is-ignored-rather-than-refused).
+[Camunda 8 Deviations page](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#a-standard-loop-is-ignored-rather-than-refused).
 A model which counts on the marker does its work once and moves on, which is the kind of deviation somebody finds
 in production.
 
