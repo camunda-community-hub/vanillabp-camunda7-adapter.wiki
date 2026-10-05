@@ -28,7 +28,8 @@ the platform wiki: [Migrating from VanillaBP 1 to 2](https://github.com/vanillab
 1. [Several engines side by side](#several-engines-side-by-side)<br>
    Two adapter ids of this type in one application, per platform, and the case where they share one datasource.
 1. [The versions this engine still holds](#the-versions-this-engine-still-holds)<br>
-   What the boot asks about older process versions, and how to stop it asking about the ones you retired.
+   What the boot asks about older process versions, which methods a workflow of an older version reaches, and
+   how to stop it asking about the ones you retired.
 
 ## The adapter's properties
 
@@ -917,6 +918,38 @@ fetched for it: the model of that version is being read anyway.
 One consequence of the embedded engine is worth knowing: an engine which deploys nothing
 because your models did not change still reports the version it runs on, so the check runs
 on every start, not only on the one which changed a model.
+
+### Which methods a workflow of an older version reaches
+
+Camunda 7 runs a workflow on the model it was started with, also after you deployed a newer one. Say
+version 1 of a process has the expression `${checkTheOldWay}` at a task, and version 2 has
+`${checkTheNewWay}` at the same task. A workflow started on version 1 still asks for
+`checkTheOldWay`, and it reaches the `@WorkflowTask` method of that name. It never reaches the method
+version 2 names at the same element. This holds for a task wired by `camunda:expression` or
+`camunda:delegateExpression`, for a user task's form key and for a listener you modelled.
+
+To keep serving such a workflow, keep its method and say which version it is for:
+
+```java
+@WorkflowTask(taskDefinition = "checkTheOldWay", version = "1")
+public void checkTheOldWay(final Order order) {
+    ...
+}
+```
+
+Without the `version` attribute the start refuses the method, because it matches no task of the
+model you deploy now.
+
+If you remove the method, the start tells you which task definitions of version 1 nothing serves any
+more and how many workflows still run on that version. A workflow of version 1 which reaches that
+task ends in an incident. The incident names the task definition, the element and the version. A
+listener without its method is evaluated by the engine itself, and its incident names the expression
+the engine could not resolve. Add the method again, or fade the version out with `outfaded-versions` once its workflows are done.
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#40-a-workflow-is-served-from-the-model-of-its-own-version)
+
+VanillaBP 1 looked a task up by its element alone. Two versions with different expressions at one
+element were then a matter of chance, and a workflow could run the method of the other version.
+Version 2.0 decides by the version a workflow runs on.
 
 ### A process id you declare without a model
 
