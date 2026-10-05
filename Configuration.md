@@ -294,17 +294,17 @@ name before anything is saved: this adapter tells it which messages start each p
 boots. A message which does not start that process fails with an `IllegalArgumentException`, which names the
 messages which do.
 
-The adapter keeps the same rule on its own as well. The correlation names the process definition this boot
-deployed, or the newest one where your model had not changed. So even a message VanillaBP could not check starts
-no other process.
+The adapter keeps the same rule on its own as well. The correlation names the newest version of the process, the
+same version `startWorkflow` starts. So even a message VanillaBP could not check starts no other process. If
+somebody deploys a new version of the process while your application runs, the next start by message takes that
+new version.
 
 Version 1 did it differently. It handed the message to the engine, and every process with a start event for that
 message started, whichever `ProcessService` you called. If your code starts a process through the `ProcessService`
 of another process, call the `ProcessService` of the process the message is meant for.
 
-Give a message start event a plain name. Camunda 7 compares the name as the model writes it once the correlation
-names a definition. A name which is an expression, such as `${orderMessage}`, therefore never matches, and the
-call fails before your transaction commits.
+Give a message start event a plain name. Camunda 7 refuses to deploy a model whose message start event has an
+expression as its name, such as `${orderMessage}`.
 
 ### The iteration a called process runs in
 
