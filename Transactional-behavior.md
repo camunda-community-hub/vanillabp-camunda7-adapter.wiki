@@ -59,6 +59,11 @@ data rolls back, a ghost progress. Through the outbox the operation is simply **
   business key and tenant, completing or cancelling checks that the task is still there, correlating checks the
   subscription. A failure the engine rejects as a wrong request (`BadUserRequestException`) is not repeated at all:
   the outbox entry is blocked immediately and the log says why.
+- **A repeated start looks only at workflows started since you called `startWorkflow`.** Before VanillaBP repeats
+  a start, it asks the engine's history whether the workflow exists already. It counts only the workflows of the
+  aggregate which started at or after the moment the start was planned. So where the first workflow of an aggregate
+  ended and you [start a second one](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#a-second-workflow-on-the-same-aggregate),
+  a failed first attempt is repeated, and the ended workflow does not count as the new one.
 
 ## What did NOT change
 
