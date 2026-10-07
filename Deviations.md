@@ -18,7 +18,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
 1. [Compensation handlers are undone in no guaranteed order](#compensation-handlers-are-undone-in-no-guaranteed-order)
 1. [A compensation runs in one transaction](#a-compensation-runs-in-one-transaction)
-1. [A standard loop is ignored rather than refused](#a-standard-loop-is-ignored-rather-than-refused)
+1. [A standard loop is refused while deploying](#a-standard-loop-is-refused-while-deploying)
 1. [Quarkus: JVM mode only](#quarkus-jvm-mode-only)
 1. [Quarkus: no Cockpit, Tasklist and Admin](#quarkus-no-cockpit-tasklist-and-admin)
 
@@ -193,24 +193,30 @@ What you can change is the handler. Write it so that running it twice does no ha
 cannot roll back, a call to another system above all, out of it. Camunda 8 hands out a job per handler and is
 expected to answer differently, which is not measured yet.
 
-## A standard loop is ignored rather than refused
+## A standard loop is refused while deploying
 
 Camunda 7 has no standard loop either. An activity carrying `standardLoopCharacteristics`, the marker a modeller
-draws to repeat one activity while a condition holds, deploys without a word and then runs exactly once. Measured
-on 7.24 with a loop condition of `${true}` and a loop maximum of 3: the activity ran once, the workflow ran to its
-end, and the engine wrote nothing above DEBUG about any of it. The string appears in `camunda-engine` only in the
-BPMN schema file the jar ships, in no class of it, and `BpmnParse` reads `multiInstanceLoopCharacteristics` alone.
+draws to repeat one activity while a condition holds, deploys in the engine without a word and then runs exactly
+once. Measured on 7.24 with a loop condition of `${true}` and a loop maximum of 3: the activity ran once, the workflow
+ran to its end, and the engine wrote nothing above DEBUG about any of it. The string appears in `camunda-engine` only
+in the BPMN schema file the jar ships, in no class of it, and `BpmnParse` reads `multiInstanceLoopCharacteristics`
+alone.
 
-So this is not something one engine does differently from the other. Neither implements the marker and both keep
-quiet about it, which is why the same entry stands on the
-[Camunda 8 Deviations page](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#a-standard-loop-is-ignored-rather-than-refused).
-A model which counts on the marker does its work once and moves on, which is the kind of deviation somebody finds
-in production.
+Neither Camunda engine implements the marker, and both keep quiet about it, which is why the same entry stands on
+the
+[Camunda 8 Deviations page](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Deviations#a-standard-loop-is-refused-while-deploying).
 
-The adapter does not look at the marker today. Repeat an activity with a loop in the sequence flow, or turn it into
-a multi-instance activity, where `@MultiInstanceElement`, `@MultiInstanceIndex` and `@MultiInstanceTotal` do work.
-Closed by a check while deploying which refuses such a model, names the element and says which form carries
-instead.
+The adapter closes the gap. It refuses a model with a standard loop while deploying it, where a `@WorkflowService`
+class claims the process, and the boot ends there. The message names the activity, the BPMN process and the workflow
+module, and it names the two forms which do repeat an activity: a loop in the sequence flow, or a multi-instance
+activity, where `@MultiInstanceElement`, `@MultiInstanceIndex` and `@MultiInstanceTotal` work. A model which deployed
+in version 1 does not deploy any more, see
+[the upgrade notes](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/UPGRADE.md#a-standard-loop-in-your-model-ends-the-boot).
+A process nobody claims is somebody else's model. It gets a WARN with the same words, and the boot goes on.
+
+A version the engine already holds cannot be changed, so it is not refused. Where workflows still run on such a
+version, the start logs a WARN naming the version, the activity and how many workflows are on it. A version no
+workflow runs on any more is passed over.
 
 ## Quarkus: JVM mode only
 
