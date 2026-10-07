@@ -130,6 +130,13 @@ changes the model in your repository. [(why)](https://github.com/camunda-communi
   workflow how far the multi-instance context of a caller reaches, see
   [The iteration a called process runs in](Configuration#the-iteration-a-called-process-runs-in).
 
+All of this, and the transaction boundaries of [Transactional behavior](Transactional-behavior), applies to a process
+one of your `@WorkflowService` classes claims. A process which only sits in your file, and which you marked with
+`vanillabp.workflow-modules.<module>.workflows.<process>.implemented-externally: true`, is deployed as you modelled
+it, apart from the renamed identifiers of `use-prefix`. A process somebody else deployed into the same engine is not
+touched at all, its `asyncBefore` and `asyncAfter` included
+([a process nobody claims](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-process-somebody-else-serves)).
+
 ## Supported Camunda version
 
 This adapter pins Camunda **7.24.x**. Camunda 7.24 is the final feature release of Camunda 7 (October 2025, LTS);

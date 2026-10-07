@@ -215,7 +215,7 @@ module, and it names the two forms which do repeat an activity: a loop in the se
 activity, where `@MultiInstanceElement`, `@MultiInstanceIndex` and `@MultiInstanceTotal` work. A model which deployed
 in version 1 does not deploy any more, see
 [the upgrade notes](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/UPGRADE.md#a-standard-loop-in-your-model-ends-the-boot).
-A process nobody claims is somebody else's model. It gets a WARN with the same words, and the boot goes on.
+A process nobody claims is somebody else's model and is not looked at.
 
 A version the engine already holds cannot be changed, so it is not refused. Where workflows still run on such a
 version, the start logs a WARN naming the version, the activity and how many workflows are on it. A version no
