@@ -28,7 +28,10 @@ A service task wired by `camunda:topic` is not served: this adapter delivers tas
 execution, not through the external-task API. Asynchronous work does not need it: a `@TaskId` method leaves the
 task open and `ProcessService#completeTask` completes it later, wired by `camunda:delegateExpression`. For an
 engine which is only reachable over its REST API, a separate adapter `camunda7-external` is planned. Deploying such a task is refused with a guiding
-message; meeting one in a version the engine ALREADY holds is a warning naming the version, because that model
+message, unless your configuration says that a worker of your own polls the topic: `implemented-externally: true`
+for the task, named by its element id or its topic
+([a task something else serves](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-task-something-else-serves)).
+Meeting one in a version the engine ALREADY holds is a warning naming the version, because that model
 is only being read and nobody can change it any more.
 [Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#external-tasks)
 
