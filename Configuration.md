@@ -240,7 +240,7 @@ the model:
 |---|---|---|
 | service, send, business-rule and script task | the **Expression** `${myTaskDefinition}` or the **Delegate expression** | the expression text is the `@WorkflowTask` method's task definition, which defaults to the method name |
 | a task whose method declares `@TaskId` | the **Delegate expression** `${myAsyncTask}` | an *Expression* task completes when the expression returns and could never stay open, so the application does not start: the message names the task, the process, the module and this remedy |
-| user task | the **`camunda:formKey`** | a matching `@WorkflowTask` method is an optional notification handler |
+| user task | the **`camunda:formKey`** | a `@WorkflowTask` method is its notification handler, and a user task of a claimed process needs one, as in VanillaBP 1, or `implemented-externally: true` where a task list works it off ([a task something else serves](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-task-something-else-serves)) |
 | message catch event, message boundary event, receive task | the message name | nothing else has to be modelled: the adapter correlates by business key |
 | message start event | the message name | `startWorkflowByMessage` starts only the process of its own `ProcessService`, see [A message starts its own process](#a-message-starts-its-own-process) |
 | business rule task calling a decision | **nothing** | it names a `camunda:decisionRef` instead, and the engine serves it: no `@WorkflowTask` method is expected, see [Decision tables](#decision-tables) |
