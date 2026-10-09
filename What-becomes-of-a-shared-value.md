@@ -83,6 +83,11 @@ vanillabp:
               serialization-format: application/json
 ```
 
+The workflow a format is read for is the BPMN process the values are written into. Your process service belongs
+to the process you started, but a task, a waiting message or a call activity may put the values into a called
+process. Then the entry of the called process counts: `workflows.ShipmentProcess` for a task of `ShipmentProcess`,
+even if you call the process service of `OrderProcess`.
+
 ### Telling the engine about the dataformat
 
 A dataformat comes as a Camunda **engine plugin**, and an engine VanillaBP builds has to be told about it. Name

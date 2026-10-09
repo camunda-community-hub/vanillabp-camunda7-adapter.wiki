@@ -547,7 +547,9 @@ reaches workflows of other aggregates.
 `ProcessService#aggregateChanged(aggregate)` writes the shared values at the process instance,
 `aggregateChanged(aggregate, taskId)` at the scope the task runs in. **This is what makes conditional events
 usable on Camunda 7**, since the engine evaluates a waiting condition when a variable of its scope or of a parent
-scope changes. Where your aggregate shares nothing at all, VanillaBP writes a technical variable
+scope changes. A called process is a process instance of its own here, with variables of its own, so
+`aggregateChanged(aggregate)` writes into every called process which works on the same aggregate as well. A
+condition waiting in a called process sees the push like one in the caller. Where your aggregate shares nothing at all, VanillaBP writes a technical variable
 `vanillabpAggregateChanged` holding the time of the push, purely so that a change happens.
 
 What becomes of a value this engine has no variable type for - a nested one, or a number it cannot store as itself -
