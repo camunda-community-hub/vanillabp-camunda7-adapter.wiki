@@ -113,7 +113,9 @@ The BPMN files you write are not what the engine gets: the adapter prepares them
 changes the model in your repository. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#5-the-adapter-changes-the-bpmn-it-deploys-and-only-in-ways-the-models-author-can-predict)
 
 - **Listeners** are attached where VanillaBP needs to hear from the engine (task lifecycle, every start event of a
-  process, the end of a workflow).
+  process, the end of a workflow). A called process, declared in `secondaryBpmnProcesses`, gets no end listener, and
+  the listener on its start event only hands the caller's name on: a called process is a step of its caller's
+  workflow, so its start and its end are not reported.
 - **Identifiers are rewritten** when name-clash avoidance is set to `use-prefix` — process ids, message, signal, error
   and escalation names, and the `calledElement` of a call activity so it still addresses the renamed process (see
   [Configuration](Configuration)).
