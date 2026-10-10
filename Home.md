@@ -25,7 +25,7 @@ only adds what a user of THIS adapter has to know:
 1. [Deviations](Deviations)<br>
    Where this adapter does not deliver what VanillaBP promises.
 1. [What the adapter changes in the BPMN it deploys](#what-the-adapter-changes-in-the-bpmn-it-deploys)<br>
-   The listeners, the rewritten identifiers and the business key a call activity passes on.
+   The listeners, the rewritten identifiers, the transaction boundaries and the business key a call activity passes on.
 1. [Supported Camunda version](#supported-camunda-version)<br>
    Which Camunda 7 this adapter pins, and what its end-of-life means for you.
 1. [Extending the adapter](Extending-the-adapter)<br>
@@ -117,8 +117,16 @@ changes the model in your repository. [(why)](https://github.com/camunda-communi
   the listener on its start event only hands the caller's name on: a called process is a step of its caller's
   workflow, so its start and its end are not reported.
 - **Identifiers are rewritten** when name-clash avoidance is set to `use-prefix` — process ids, message, signal, error
-  and escalation names, and the `calledElement` of a call activity so it still addresses the renamed process (see
-  [Configuration](Configuration)).
+  and escalation names, the `calledElement` of a call activity so it still addresses the renamed process, and decision
+  ids together with the `decisionRef` of a business rule task so it still finds the renamed decision, also where the
+  `decisionRef` is an expression (see [Configuration](Configuration)).
+  [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#33-a-decision-named-by-an-expression-gets-the-prefix-in-front-of-the-expression)
+- **Transaction boundaries are set** while the engine parses the model, so the deployed XML does not show them. A
+  service, send, business rule and script task gets `asyncBefore` and `asyncAfter`, so each one runs in a job and a
+  transaction of its own. A user task and a receive task get `asyncAfter` only, and the `asyncBefore` of a user task is
+  switched off. A flag you set yourself on these elements is replaced. The engine ignores the flags on a compensation
+  handler, so all handlers of one compensation run in one transaction, and the deployment warns about it.
+  [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#35-a-compensation-runs-in-one-transaction-and-the-deployment-says-so)
 - **A call activity passes the business key** on to the called process, where both processes work on the same
   [workflow aggregate](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates). Camunda 7
   does not do that on its own, and the business key is where this adapter keeps the aggregate's id — without it the

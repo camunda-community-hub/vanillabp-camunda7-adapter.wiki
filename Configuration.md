@@ -529,7 +529,7 @@ with the tenant isolation of `by-adapter`.
 **Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares like every other BPMS: the values
 of your workflow aggregate are written as Camunda process variables, and the engine evaluates its expressions
 against those variables. Being embedded is no reason to do it differently - a model which reads something else
-works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables)
+works here and breaks on every remote BPMS, which is exactly what `@SyncWithBPMS` exists to prevent. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables---the-version-named-for-the-removal-superseded-by-decision-25)
 
 What is shared follows the platform's rules (see
 [workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)):
@@ -635,7 +635,7 @@ How the modules are kept apart is decided by the
 | Mode | Deployment |
 |---|---|
 | `by-adapter` (default) | the **workflow module ID becomes the Camunda tenant ID**, the version-1 behavior; `tenant-id` overrides the name, for the whole adapter or for one workflow module |
-| `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), message names, signal names, escalation codes and error codes with the workflow module id. Task definitions are NOT prefixed: they are resolved within the process, so nothing subscribes to them engine-wide |
+| `use-prefix` | deployed **without a tenant**; instead the adapter prefixes process ids, call-activity references (`camunda:calledElement`), decision ids and the `camunda:decisionRef` of a business rule task, message names, signal names, escalation codes and error codes with the workflow module id. Task definitions are NOT prefixed: they are resolved within the process, so nothing subscribes to them engine-wide |
 | `none` | deployed without a tenant and without prefixes, so your identifiers have to be unique across modules |
 
 `by-adapter` is the default because version 1 deployed every workflow module into a tenant named after it, so an
