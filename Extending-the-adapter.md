@@ -1,13 +1,12 @@
-Most applications never read this page. It is for somebody writing an EXTENSION of this adapter: a
-VanillaBP extension which runs inside the engine this adapter built, the
-[VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit) being the one it was
-written for. If you are using the adapter rather than extending it,
-[Configuration](Configuration) is the page you want.
+Most applications never need this page. It is for somebody who writes an EXTENSION of this adapter.
+That is a VanillaBP extension which runs inside the engine this adapter built. The page was written
+for the [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit). If you use the
+adapter and do not extend it, read [Configuration](Configuration) instead.
 
-Camunda 7 runs embedded, which is the whole reason this page exists. An extension of this adapter
-runs in the same JVM, on the same execution tree and against the same process definitions, so
-every fact it needs is a fact the adapter already looked up. Reading the engine's internals a
-second time works right up to the next engine release.
+This page exists because Camunda 7 runs embedded. An extension of this adapter runs in the same JVM,
+on the same execution tree and against the same process definitions. So the adapter has already
+looked up every fact the extension needs. If the extension reads the engine's internals a second
+time, that works only until the next engine release.
 
 1. [Hooks inside the engine](#hooks-inside-the-engine)<br>
    Where a parse listener and a history event handler go.
@@ -18,10 +17,9 @@ second time works right up to the next engine release.
 
 ## Hooks inside the engine
 
-VanillaBP builds the plain Camunda engine itself, so Camunda's Spring Boot starter and its engine
-plugins are not there. `Camunda7EngineCustomizer` (package `io.vanillabp.camunda7.engine`) is where
-an extension puts what it would have put into a plugin. On Spring Boot it is a bean of that type,
-on Quarkus a CDI bean.
+VanillaBP builds the plain Camunda engine itself. So Camunda's Spring Boot starter and its engine
+plugins are not there. Instead of a plugin, an extension uses `Camunda7EngineCustomizer` (package
+`io.vanillabp.camunda7.engine`). On Spring Boot it is a bean of that type, on Quarkus a CDI bean.
 
 |              Method               |                            What it contributes                            |
 |-----------------------------------|---------------------------------------------------------------------------|
@@ -30,19 +28,19 @@ on Quarkus a CDI bean.
 | `historyEventHandler(adapterId)`  | a handler for the engine's history events, installed next to the engine's own |
 | `customize(adapterId, config)`    | the engine configuration itself, for what the three above do not cover     |
 
-Every method has a default, so contribute what you need and nothing else. A customizer is asked
-once per configured `camunda7` adapter id, with that id in hand, because two ids are two engines.
+Every method has a default, so add only what you need. The adapter asks a customizer once per
+configured `camunda7` adapter id and passes that id, because two ids are two engines.
 
-A built-in task listener attached by a parse listener contributed "after" runs after the ones
-VanillaBP attaches, which is the order an extension tracking user tasks needs. The history event
-handler is installed as a composite next to the engine's own, so the history level and everything
-else about history stay as configured.
+A parse listener from `parseListenersAfter` may attach a built-in task listener. That task listener
+runs after the ones VanillaBP attaches. An extension which tracks user tasks needs this order. The
+history event handler is added as a composite next to the engine's own handler. So the history
+level and everything else about history stay as configured.
 
 ## What the adapter answers
 
-The package `io.vanillabp.camunda7.api` carries the facts this adapter already looked up. It is
-API of the adapter, not of the VanillaBP adapter SPI: none of it is a mechanism another BPMS
-shares.
+The package `io.vanillabp.camunda7.api` holds the facts this adapter already looked up. It is the
+API of this adapter, not part of the VanillaBP adapter SPI (service provider interface). No other
+BPMS shares any of these mechanisms.
 
 |                     Entry point                     |                              What it answers                              |
 |-----------------------------------------------------|---------------------------------------------------------------------------|
@@ -53,40 +51,40 @@ shares.
 | `Camunda7EngineFacts`                               | the tenant, the transaction answer, the task registry and the deployed version |
 
 `Camunda7EngineFacts` exists once per configured `camunda7` adapter id, on both platforms. On
-Spring Boot it is a bean named `Camunda7_EngineFacts_<id>`; on Quarkus it is an entry of the
+Spring Boot it is a bean named `Camunda7_EngineFacts_<id>`. On Quarkus it is an entry of the
 produced `List<Camunda7EngineFacts>`, and `adapterId()` tells two engines apart.
 
-Through it you reach two lookups worth knowing about. `taskRegistry().resolve(tenantId,
-processDefinitionKey)` is the way back from what the engine reports to the workflow module and the
-plain BPMN process id. It is a lookup, never a string somebody cuts a prefix off, and it fills up
-while the deployment pipeline runs: complete for a workflow module once VanillaBP wired it, and
-complete for the application once the pipeline finished. An empty answer means this application
-deployed no such process, which is a normal thing on a database another application shares.
-`definitionOf(processDefinitionId)` answers the deployed version out of the cache a running
-workflow already paid for, and `displayVersion()` on the result is how an operator reads it, the
-same way for every BPMS.
+It gives you two lookups which are worth knowing. The first is `taskRegistry().resolve(tenantId,
+processDefinitionKey)`. It leads from what the engine reports back to the workflow module and the
+plain BPMN process id. It is a lookup. Nobody cuts a prefix off a string. The registry fills up
+while the deployment pipeline runs. It is complete for a workflow module once VanillaBP has wired
+that module, and complete for the application once the pipeline has finished. An empty answer
+means that this application deployed no such process. That is normal on a database which another
+application shares. The second is `definitionOf(processDefinitionId)`. It returns the deployed
+version from the cache which a running workflow has already filled. Call `displayVersion()` on the
+result to get the version as an operator reads it, the same way for every BPMS.
 
-One rule is easy to get wrong. A form key which is an expression resolves to its own text,
-`${formOf(task)}` staying `${formOf(task)}`, never to the value the engine computes from it. The
-computed value differs per workflow instance, so a task would otherwise reach you under as many
-identities as it has instances, and the same task would look different while a model is parsed
-and while a workflow runs on it. `Camunda7TaskDefinitions.formKeyOf(...)` reads the written text
-from a model, from a parsed task definition and from a definition the engine holds, so all three
-readings give you one string.
+One rule is easy to get wrong. A form key which is an expression resolves to its own text:
+`${formOf(task)}` stays `${formOf(task)}`. It never resolves to the value the engine computes from
+it. The computed value differs per workflow instance. Otherwise a task would reach you under as
+many identities as it has instances. And the same task would look different while a model is
+parsed and while a workflow runs on it. `Camunda7TaskDefinitions.formKeyOf(...)` reads the written
+text from a model, from a parsed task definition and from a definition the engine holds. So all
+three give you the same string.
 
 ## Whose transaction you are in
 
-`Camunda7EngineFacts.joinsTheApplicationTransaction()` answers it, and it is the adapter's own
-answer rather than a property you read yourself.
+`Camunda7EngineFacts.joinsTheApplicationTransaction()` tells you. It is the adapter's own answer,
+not a property you read yourself.
 
-It is `true` while the engine runs on the application's data source, which is the normal case and
-the reason an embedded engine is chosen. Something your extension writes then belongs in the
-caller's transaction: it happens if and only if the work which caused it was committed.
+It is `true` while the engine runs on the application's data source. That is the normal case, and
+it is the reason to choose an embedded engine. Anything your extension writes then belongs in the
+caller's transaction. It happens if and only if the work which caused it was committed.
 
-It is `false` once the adapter id was given a data source of its own through
-`vanillabp.adapters.<id>.data-source-name`. The engine then writes to a resource the application's
-persistence does not take part in, so the two commit separately and your write needs a transaction
-of its own. That holds on Quarkus as well, where the engine is built on the container's
-transaction manager: a JTA transaction around two independent data sources is still two commits.
-It is the same answer which makes such an adapter id deliver repeatable tasks and name its
-deliveries, see [Transactional behavior](Transactional-behavior).
+It is `false` once the adapter id has a data source of its own, set through
+`vanillabp.adapters.<id>.data-source-name`. The engine then writes to a resource which the
+application's persistence does not take part in. So the two commit separately, and your write
+needs a transaction of its own. This holds on Quarkus as well, where the engine is built on the
+container's transaction manager. A JTA (Jakarta Transactions) transaction around two independent
+data sources is still two commits. The same answer makes such an adapter id deliver repeatable
+tasks and name its deliveries, see [Transactional behavior](Transactional-behavior).

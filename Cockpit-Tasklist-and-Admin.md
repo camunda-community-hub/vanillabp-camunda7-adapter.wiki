@@ -1,6 +1,6 @@
-Camunda ships web applications for looking into a running engine: **Cockpit** shows instances and incidents,
-**Tasklist** the user tasks, **Admin** users and authorizations. An extra module serves them against the engines
-VanillaBP built:
+Camunda ships web applications which let you look into a running engine. **Cockpit** shows instances and incidents,
+**Tasklist** shows the user tasks, and **Admin** shows users and authorizations. An extra module serves them for the
+engines VanillaBP built:
 
 ```xml
 <dependency>
@@ -13,8 +13,9 @@ VanillaBP built:
 That is the entire setup. The applications are served at **`/camunda`**, and every engine VanillaBP built for a
 `camunda7` adapter id is offered there. **Spring Boot only**, see [Deviations](Deviations#quarkus-no-cockpit-tasklist-and-admin).
 
-Camunda's own engine auto-configuration is switched off by this module (`camunda.bpm.enabled` defaults to `false`
-here), because VanillaBP owns the engines. Setting the property to `true` fails the start with a message saying so.
+This module switches off Camunda's own engine auto-configuration, because VanillaBP owns the engines. So
+`camunda.bpm.enabled` is `false` by default here. If you set the property to `true`, the start fails with a message
+which says so.
 
 1. [The engine name is part of the URL](#the-engine-name-is-part-of-the-url)<br>
    Which engine a URL addresses when several adapter ids are configured.
@@ -25,21 +26,22 @@ here), because VanillaBP owns the engines. Setting the property to `true` fails 
 
 ## The engine name is part of the URL
 
-VanillaBP names an engine after its adapter id, so an application with the id `camunda7` reaches Cockpit at
+VanillaBP names an engine after its adapter id. So in an application with the id `camunda7`, Cockpit is at
 
 ```
 http://localhost:8080/camunda/app/cockpit/vanillabp-camunda7-camunda7/
 ```
 
-Nobody has to type that. `/camunda` redirects into the right application of the right engine, and with several
-adapter ids all of them appear in the engine switcher of the web applications, which is what a
+Nobody has to type that. `/camunda` redirects to the right application of the right engine. With several adapter
+ids, all of them appear in the engine switcher of the web applications. This is what a
 [BPMS migration](https://github.com/vanillabp/adapter-platform-integration/wiki/BPMS-migration) with two engines
 looks like from the outside.
 
 ## Logging in
 
-The web applications need a user, and without a member of the group `camunda-admin` they open their setup wizard
-instead of a login. An application that has no identity provider yet can have one created from configuration:
+The web applications need a user. If no user is a member of the group `camunda-admin`, they open their setup wizard
+instead of a login. If your application has no identity provider yet, the module can create an administrator from
+the configuration:
 
 ```yaml
 vanillabp:
@@ -53,16 +55,16 @@ vanillabp:
           last-name: User
 ```
 
-The user is created on the first start if it does not exist, is made a member of `camunda-admin`, and that group
-is granted every permission on everything the engine knows. A startup line says so, because a user with full
-permissions should not be a surprise later.
+On the first start, the module creates the user if it does not exist yet and makes it a member of `camunda-admin`.
+That group gets every permission on everything the engine knows. A line in the startup log says so, because a user
+with full permissions should not be a surprise later.
 
-Leave `admin-user` out and this module creates nobody. That is the setup for an application which manages its own
-users, through Camunda's identity service, an LDAP plugin or a custom identity provider.
+If you leave `admin-user` out, this module creates nobody. Use that for an application which manages its own users,
+through Camunda's identity service, an LDAP plugin or a custom identity provider.
 
 ## Configuration keys
 
-All of them live under the adapter id, like every other setting of an adapter instance:
+All of them sit under the adapter id, like every other setting of an adapter instance:
 
 |                            Key                            |  Default   |                                Meaning                                 |
 |-----------------------------------------------------------|------------|------------------------------------------------------------------------|
