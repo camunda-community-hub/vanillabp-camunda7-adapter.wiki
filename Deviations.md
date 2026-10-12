@@ -18,6 +18,7 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [Compensation handlers are undone in no guaranteed order](#compensation-handlers-are-undone-in-no-guaranteed-order)
 1. [A compensation runs in one transaction](#a-compensation-runs-in-one-transaction)
 1. [A standard loop is refused while deploying](#a-standard-loop-is-refused-while-deploying)
+1. [A task definition named like a bean or a shared attribute is refused](#a-task-definition-named-like-a-bean-or-a-shared-attribute-is-refused)
 1. [Quarkus: JVM mode only](#quarkus-jvm-mode-only)
 1. [Quarkus: no Cockpit, Tasklist and Admin](#quarkus-no-cockpit-tasklist-and-admin)
 
@@ -218,6 +219,28 @@ A process nobody claims is somebody else's model, and the adapter does not look 
 A version the engine already holds cannot be changed, so it is not refused. If workflows still run on such a
 version, the start logs a WARN. It names the version, the activity and how many workflows run on it. A version on
 which no workflow runs any more is skipped.
+
+## A task definition named like a bean or a shared attribute is refused
+
+Camunda 7 finds the method of `${chargeCard}` by asking for the name `chargeCard`. It asks its process variables
+first, on Spring Boot the beans of the application next, and VanillaBP last. Whatever answers first wins. So a
+Spring bean named `chargeCard`, or an attribute `chargeCard` which the workflow aggregate shares with the engine,
+takes the expression away from the `@WorkflowTask` method. The method never runs. Camunda 8 has no such problem,
+because a task there names a job type and no expression is resolved.
+
+The adapter refuses such a model while it deploys it, and the boot ends there. The message names the task
+definition, the BPMN process, the element and the workflow module. It also names the bean and its class, or the
+attribute. To fix it, rename the task definition in the BPMN and in the `@WorkflowTask` method, rename the bean or
+the attribute, or keep the attribute away from the engine with `@NoSyncWithBPMS`. A version 1 application with
+such a bean no longer starts, see
+[the upgrade notes](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/UPGRADE.md#a-bean-or-a-shared-attribute-named-like-a-task-definition-ends-the-boot).
+Its method never ran in version 1 either.
+
+The check only knows the names which exist at the start. A process variable which the model or your code creates
+while a workflow runs, for example by an output mapping, is not checked. Do not give it the name of a task
+definition. A user task is not affected, because its form key is not evaluated as an expression. An element id is
+never an EL name, so a bean named like an element id changes nothing. But the expression of a task whose method is
+wired by the element id is checked like a task definition, because the engine resolves it the same way.
 
 ## Quarkus: JVM mode only
 
