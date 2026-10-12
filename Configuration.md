@@ -835,6 +835,17 @@ be **distinguishable**:
 
 If the ids cannot be told apart, the boot fails with a guiding message naming both fixes.
 
+The same rule holds across adapter types. The forks of Camunda 7, CIB seven and Operaton, use the same
+tables (`ACT_*`). So a `camunda7` id and an id of a fork adapter must not share one datasource *and* table
+prefix either. Otherwise each job executor runs the jobs of the other engine, and nothing fails until then.
+This adapter tells VanillaBP the datasource and the prefix of each id, and VanillaBP compares them across all
+types. Two ids on the same tables stop the boot, with a message which names both ids with their types, the
+datasource, the prefix and the same two fixes. Ids on different tables are the normal setup for a migration to a
+fork. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#47-the-tables-of-an-engine-are-compared-across-adapter-types-too)
+
+`data-source-name: default` names the application's datasource, the same as leaving the key out. Both count as the
+same datasource in these checks.
+
 Setting up datasources is the application's job, on purpose: **VanillaBP never builds its own connection pool**.
 The key `data-source-name` is the same on both platforms. Only what it refers to differs.
 
