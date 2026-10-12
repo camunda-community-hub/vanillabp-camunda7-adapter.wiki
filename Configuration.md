@@ -529,7 +529,7 @@ tenant isolation of `by-adapter`.
 **Everything, unless you exclude it.** Since VanillaBP 2.0 this adapter shares values like every other BPMS. The
 values of your workflow aggregate are written as Camunda process variables, and the engine evaluates its
 expressions against those variables. Being embedded is no reason to do it differently. A model which reads
-something else works here but breaks on every remote BPMS, and `@SyncWithBPMS` exists to prevent exactly that. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables---the-version-named-for-the-removal-superseded-by-decision-25)
+something else works here but breaks on every remote BPMS, and `@SyncWithBPMS` exists to prevent exactly that. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#1-the-workflow-aggregate-is-shared-as-process-variables)
 
 What is shared follows the platform's rules (see
 [workflow aggregates](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates#fine-grained-control-over-attributes-synchronized-to-the-bpms)).
@@ -1022,7 +1022,7 @@ Deleting a process definition really removes it here, so the check stops reporti
 Suspending it does not. A suspended definition comes back the moment somebody resumes it. Its
 workflows never went away, and a `@WorkflowTask` method missing for one of their tasks is still
 missing afterwards. So the check counts a suspended version like every other one, and no
-configuration key changes that. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#12-a-suspended-process-definition-counts-and-the-only-way-past-it-is-a-system-property)
+configuration key changes that. [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#12-a-suspended-process-definition-counts-and-the-only-way-past-it-is-a-system-property-or-its-environment-variable)
 
 ### The emergency exit `vanillabp.ignore-suspended-process-definitions`
 
