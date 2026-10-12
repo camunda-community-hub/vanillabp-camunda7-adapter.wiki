@@ -13,7 +13,6 @@ describes it. An engine on its own datasource is not a deviation but a documente
 1. [An escalation nobody catches is simply dropped](#an-escalation-nobody-catches-is-simply-dropped)
 1. [A transaction subprocess is the engine's alone](#a-transaction-subprocess-is-the-engines-alone)
 1. [No element history at history level `none`](#no-element-history-at-history-level-none)
-1. [A `@WorkflowTask` method matching no task is not reported](#a-workflowtask-method-matching-no-task-is-not-reported)
 1. [An overdue open task is only reported](#an-overdue-open-task-is-only-reported)
 1. [Compensation handlers are undone in no guaranteed order](#compensation-handlers-are-undone-in-no-guaranteed-order)
 1. [A compensation runs in one transaction](#a-compensation-runs-in-one-transaction)
@@ -129,16 +128,6 @@ An engine with history level `none` records no activities. So `getWorkflowHistor
 workflow runs on and a `null` element history. In the SPI that `null` is documented as "not supported by the
 underlying BPMS". It follows from your engine's history configuration, and a higher history level solves it.
 [Details](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/README.md#viewing-workflows)
-
-## A `@WorkflowTask` method matching no task is not reported
-
-VanillaBP checks the wiring in both directions while an application starts. Every BPMN task needs a method, and
-every method needs a task in one of its BPMN processes
-([wiring validation](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#wiring-validation-at-startup)).
-On this adapter the second check does not run. So a misspelled `taskDefinition`, or a method left over after a model
-change, stays quiet until a workflow reaches the task. There it becomes an incident. The first check runs here as
-everywhere, so a BPMN task without a method still ends the boot. A follow-up moves the check into the core, where
-every adapter gets it.
 
 ## An overdue open task is only reported
 

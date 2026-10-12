@@ -94,7 +94,8 @@ conflict in a transaction of its own, but that message does not appear here. Coc
 ### What a handler may assume about its thread
 
 Camunda 7 runs inside your application, and it delivers work in two ways. A workflow which a caller starts or
-continues runs in the caller's thread and in the caller's transaction. The `@WorkflowTask` methods behind an
+continues is moved on after the caller's commit, through the phase-two outbox, not in the caller's transaction
+(see [Transactional behavior](Transactional-behavior)). The `@WorkflowTask` methods behind an
 asynchronous continuation are different: the engine runs them, not the caller. Its **job executor** picks them up.
 That is a thread pool of its own, with three threads by default. Here is what you should know about it:
 
@@ -429,7 +430,7 @@ middle of a transition while the listener runs. A method which throws it gets a 
 incident which says nothing.
 
 You are told when the element is canceled, and you need no listener of your own for that. An interrupting
-boundary event or a terminating end event removes the element without a `start` listener ever firing. So
+boundary event or a terminating end event removes the element before the moment your listener waits for. So
 VanillaBP delivers `CANCELED` to the method serving that listener. A listener you modelled on `end` gets no
 `CANCELED`, because this engine fires an END execution listener on a cancellation too. Your method already hears
 that moment. A listener on a sequence flow gets none either, because a sequence flow is never canceled. A method
