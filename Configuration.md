@@ -3,6 +3,10 @@ model. Every key below is optional. Say your application is happy with an engine
 tenant per workflow module. Then all it needs from this page is the [minimal configuration](Home#minimal-configuration)
 and the section about the BPMN model.
 
+On Spring Boot your IDE knows these keys: the adapter's jar describes each of them, so the IDE offers them in
+`application.yaml` and marks a key it does not know. Under the adapter id `camunda7` it also shows a description and
+the default of each key.
+
 Looking for a key you had in VanillaBP 1? It is still documented, in the migration guide of the platform wiki:
 [Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1#key-by-key).
 
