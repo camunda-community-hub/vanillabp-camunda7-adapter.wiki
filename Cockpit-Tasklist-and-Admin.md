@@ -66,11 +66,11 @@ through Camunda's identity service, an LDAP plugin or a custom identity provider
 
 All of them sit under the adapter id, like every other setting of an adapter instance:
 
-|                            Key                            |  Default   |                                Meaning                                 |
-|-----------------------------------------------------------|------------|------------------------------------------------------------------------|
-| `vanillabp.adapters.<id>.webapps.enabled`                 | `true`     | Whether this engine is served by the web applications                  |
-| `vanillabp.adapters.<id>.webapps.admin-user.id`           | none       | The administrator to create on startup; without it none is created     |
-| `vanillabp.adapters.<id>.webapps.admin-user.password`     | none       | Its password. Required as soon as an id is given, and it is never logged |
-| `vanillabp.adapters.<id>.webapps.admin-user.first-name`   | none       | Shown in the web applications                                          |
-| `vanillabp.adapters.<id>.webapps.admin-user.last-name`    | none       | Shown in the web applications                                          |
-| `vanillabp.adapters.<id>.webapps.admin-user.email`        | none       | Shown in the web applications                                          |
+|                               Key                               |  Default   |                                Meaning                                 |
+|-----------------------------------------------------------------|------------|------------------------------------------------------------------------|
+| `vanillabp.adapters.<adapter-id>.webapps.enabled`               | `true`     | Whether this engine is served by the web applications                  |
+| `vanillabp.adapters.<adapter-id>.webapps.admin-user.id`         | none       | The administrator to create on startup; without it none is created     |
+| `vanillabp.adapters.<adapter-id>.webapps.admin-user.password`   | none       | Its password. Required as soon as an id is given, and it is never logged |
+| `vanillabp.adapters.<adapter-id>.webapps.admin-user.first-name` | none       | Shown in the web applications                                          |
+| `vanillabp.adapters.<adapter-id>.webapps.admin-user.last-name`  | none       | Shown in the web applications                                          |
+| `vanillabp.adapters.<adapter-id>.webapps.admin-user.email`      | none       | Shown in the web applications                                          |

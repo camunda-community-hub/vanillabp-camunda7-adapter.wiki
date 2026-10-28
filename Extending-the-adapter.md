@@ -51,7 +51,7 @@ BPMS shares any of these mechanisms.
 | `Camunda7EngineFacts`                               | the tenant, the transaction answer, the task registry and the deployed version |
 
 `Camunda7EngineFacts` exists once per configured `camunda7` adapter id, on both platforms. On
-Spring Boot it is a bean named `Camunda7_EngineFacts_<id>`. On Quarkus it is an entry of the
+Spring Boot it is a bean named `Camunda7_EngineFacts_<adapter-id>`. On Quarkus it is an entry of the
 produced `List<Camunda7EngineFacts>`, and `adapterId()` tells two engines apart.
 
 It gives you two lookups which are worth knowing. The first is `taskRegistry().resolve(tenantId,
@@ -82,7 +82,7 @@ it is the reason to choose an embedded engine. Anything your extension writes th
 caller's transaction. It happens if and only if the work which caused it was committed.
 
 It is `false` once the adapter id has a data source of its own, set through
-`vanillabp.adapters.<id>.data-source-name`. The engine then writes to a resource which the
+`vanillabp.adapters.<adapter-id>.data-source-name`. The engine then writes to a resource which the
 application's persistence does not take part in. So the two commit separately, and your write
 needs a transaction of its own. This holds on Quarkus as well, where the engine is built on the
 container's transaction manager. A JTA (Jakarta Transactions) transaction around two independent

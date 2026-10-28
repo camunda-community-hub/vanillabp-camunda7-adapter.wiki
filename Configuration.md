@@ -15,7 +15,7 @@ Looking for a key you had in VanillaBP 1? It is still documented, in the migrati
 [Migrating from VanillaBP 1 to 2](https://github.com/vanillabp/adapter-platform-integration/wiki/Migrating-from-version-1#key-by-key).
 
 1. [The adapter's properties](#the-adapters-properties)<br>
-   Every key of `vanillabp.adapters.<id>.*`, what a handler may assume about its thread, how an idle engine goes quiet, and how to create the engine tables yourself.
+   Every key of `vanillabp.adapters.<adapter-id>.*`, what a handler may assume about its thread, how an idle engine goes quiet, and how to create the engine tables yourself.
 1. [The BPMN model for Camunda 7](#the-bpmn-model-for-camunda-7)<br>
    What your model has to carry so this engine wires it, and what the adapter adds for you. Which process a
    message starts, what a task of a called process learns about its iteration, and the listeners the adapter
@@ -40,7 +40,7 @@ Looking for a key you had in VanillaBP 1? It is still documented, in the migrati
 
 ## The adapter's properties
 
-You configure the adapter at VanillaBP's usual place for each adapter, `vanillabp.adapters.<id>.*`. Here `<id>`
+You configure the adapter at VanillaBP's usual place for each adapter, `vanillabp.adapters.<adapter-id>.*`. Here `<adapter-id>`
 is the id of the adapter instance (see
 [Configure the adapters](https://github.com/vanillabp/adapter-platform-integration/wiki/Spring-Boot-integration#configure-the-adapters)).
 All keys below are optional. This includes `type`, as long as the adapter id IS the type (see
@@ -75,7 +75,7 @@ vanillabp:
 | `history-time-to-live` | `P180D` | default history TTL (time to live) for the whole engine. Camunda 7.24 rejects deployments of processes without one. A process may still override it with `camunda:historyTimeToLive`. Once the engine has cleaned up an ended workflow, viewing it raises the guiding `WorkflowNotFoundException` |
 | `data-source-name` | — | name of a datasource your application provides, for this engine to run on. Required if the application provides several datasources. It is also one of the two ways to keep several adapter ids apart. Read the caveats below |
 | `accept-unscoped-identifiers` | `false` | says that your identifiers are unique across all workflow modules. This silences the WARN logged wherever the mode `none` applies. The default mode is `by-adapter`, see [Keeping workflow modules apart](#keeping-workflow-modules-apart) |
-| `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, as in version 1). You may set it for one workflow module instead of the whole adapter (`vanillabp.workflow-modules.<module>.adapters.<id>.tenant-id`). This is how a single module gets a scope of its own. If no level uses `by-adapter`, setting it fails the boot, because the deployment would ignore the name |
+| `tenant-id` | — | names the Camunda tenant used by the name-clash-avoidance mode `by-adapter` (default: the workflow module id, as in version 1). You may set it for one workflow module instead of the whole adapter (`vanillabp.workflow-modules.<workflow-module-id>.adapters.<adapter-id>.tenant-id`). This is how a single module gets a scope of its own. If no level uses `by-adapter`, setting it fails the boot, because the deployment would ignore the name |
 | `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`). With it, two adapter ids can share ONE datasource and still run separate engines. The prefixed tables have to exist and `database-schema-update` has to be `false`, because Camunda does not create prefixed tables. See [One datasource, two engines](#one-datasource-two-engines) |
 | `sleep-until-something-is-due` | `false` | the job executor waits until the next job is due instead of polling every 5 to 60 seconds. A transaction which writes a job wakes it. It needs one database index and it changes the order in which jobs are picked up, see [Letting an idle engine go quiet](#letting-an-idle-engine-go-quiet) |
 | `db-metrics-reporting` | follows the key above | whether the engine's metrics reporter writes its counters to the database every 900 seconds. If unset, it stays on while the executor polls and goes off once the executor may wait. So a waiting engine is not woken by its own metrics |
@@ -269,7 +269,7 @@ workflow aggregate is the source of truth, not the process variables:
 - **Input/output mappings** are only needed where a `@WorkflowTask` method declares a `@TaskParam`.
 - **Correlation ids** ([`correlateMessage(aggregate, messageName, correlationId)`](https://github.com/vanillabp/adapter-platform-integration/wiki/Message-correlation#correlation-ids-several-occurrences-of-the-same-message))
   are matched the way version 1 did it, by a local variable. The scope waiting for the message carries a LOCAL
-  variable named `<primary bpmnProcessId>-<messageName>` with the expected id. You usually set it at the
+  variable named `<primary-bpmn-process-id>-<message-name>` with the expected id. You usually set it at the
   multi-instance body which creates one catch event per element. Only executions whose variable matches receive
   the message.<br>
   Read the word *primary* twice. The name comes from the primary process of the workflow service, the one its
@@ -473,7 +473,7 @@ because what it says stays true as long as the listener is in your model.
 
 ## Decision tables
 
-Put the `.dmn` files of your workflow module next to its BPMN files, below `<module>/processes/<adapter id>`.
+Put the `.dmn` files of your workflow module next to its BPMN files, below `<workflow-module-id>/processes/<adapter-id>`.
 The boot deploys them together with the processes: one Camunda deployment, one tenant, one version step for
 process and decision together. You do not have to deploy anything by hand, and no property has to switch it on.
 
@@ -742,7 +742,7 @@ version deploys a workflow module with the module's own id as the deployment nam
 - a definition from a deployment named after your workflow module is your own history, including what version 1
   left behind. You are not told about it;
 - a definition deployed under another name is reported, and the deployment source says how sure VanillaBP is. A
-  source of `camunda7:<adapter id>` means another adapter id or another workflow module. This may be your own
+  source of `camunda7:<adapter-id>` means another adapter id or another workflow module. This may be your own
   application during a BPMS migration, and the warning says that it cannot tell. Any other source was written by
   something else, a modeller or an application deploying its own models, and the finding is certainly foreign;
 - a second application which deploys a workflow module with the same id stays invisible. No column of the
@@ -801,7 +801,7 @@ anything a handler does outside its transaction. Both are described in
 [Transactional behavior](Transactional-behavior#what-an-engine-on-its-own-datasource-changes-here).
 
 You can turn the deduplication off per adapter id, workflow module, workflow or task with
-`vanillabp.adapters.<id>.deduplicate-deliveries: false`. This says that your handlers cope with a repetition
+`vanillabp.adapters.<adapter-id>.deduplicate-deliveries: false`. This says that your handlers cope with a repetition
 themselves. An application without a delivery log is told so once at boot, and behaves as it did before.
 
 Those records live in your application's database, in `VANILLABP_TASK_DELIVERY` next to the workflow aggregates.
@@ -833,7 +833,7 @@ having some default.
 ## Several engines side by side
 
 You may configure the same type under several ids, for example an old and a new Camunda 7 engine during a
-migration. **Each id gets its OWN embedded engine**, named `vanillabp-camunda7-<id>`. Two embedded engines must
+migration. **Each id gets its OWN embedded engine**, named `vanillabp-camunda7-<adapter-id>`. Two embedded engines must
 never share one database *and* table prefix, because they would then be the same engine state. So the ids have to
 be **distinguishable**:
 
@@ -935,7 +935,7 @@ The [startup check of older versions](https://github.com/vanillabp/adapter-platf
 needs a few answers, and Camunda 7 can give all of them with the engine at hand and no extra configuration:
 which versions of a process it holds, the model of each of them (through the repository service), and how many
 workflows still run on each (through the runtime service). So when you fade a version out with
-`vanillabp.adapters.<id>.outfaded-versions`, it is always known here what that leaves behind.
+`vanillabp.adapters.<adapter-id>.outfaded-versions`, it is always known here what that leaves behind.
 [(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md#10-a-start-asks-the-engine-for-numbers-and-asks-as-many-of-them-on-the-last-day-as-on-the-first)
 
 Reading those models also lets the adapter warn you about an older version whose parallel branches write one

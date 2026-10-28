@@ -147,7 +147,7 @@ None of this changes the model in your repository. [(why)](https://github.com/ca
 
 All of this, and the transaction boundaries of [Transactional behavior](Transactional-behavior), applies to a process
 which one of your `@WorkflowService` classes claims. A process may also just sit in your file, marked with
-`vanillabp.workflow-modules.<module>.workflows.<process>.implemented-externally: true`. Such a process is deployed as
+`vanillabp.workflow-modules.<workflow-module-id>.workflows.<bpmn-process-id>.implemented-externally: true`. Such a process is deployed as
 you modelled it, except for the renamed identifiers of `use-prefix`. A process somebody else deployed into the same
 engine is not changed at all, and neither are its `asyncBefore` and `asyncAfter`
 ([a process nobody claims](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-process-somebody-else-serves)).
