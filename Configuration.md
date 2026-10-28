@@ -21,7 +21,8 @@ Looking for a key you had in VanillaBP 1? It is still documented, in the migrati
    message starts, what a task of a called process learns about its iteration, and the listeners the adapter
    serves only if you ask for it.
 1. [Decision tables](#decision-tables)<br>
-   How a business rule task finds the decision your module brought, and what your code gets back.
+   How a business rule task finds the decision your module brought, and what your code gets back. What an
+   application next to the Operaton adapter has to switch.
 1. [What reaches the engine](#what-reaches-the-engine)<br>
    The shared values as process variables, when they are written, where the name of a workflow is kept, and what
    a workflow started under VanillaBP 1 still reads. A value this engine has no type for gets a page of its own,
@@ -79,6 +80,7 @@ vanillabp:
 | `table-prefix` | — | prefix of the engine's database tables (engine setting `databaseTablePrefix`). With it, two adapter ids can share ONE datasource and still run separate engines. The prefixed tables have to exist and `database-schema-update` has to be `false`, because Camunda does not create prefixed tables. See [One datasource, two engines](#one-datasource-two-engines) |
 | `sleep-until-something-is-due` | `false` | the job executor waits until the next job is due instead of polling every 5 to 60 seconds. A transaction which writes a job wakes it. It needs one database index and it changes the order in which jobs are picked up, see [Letting an idle engine go quiet](#letting-an-idle-engine-go-quiet) |
 | `db-metrics-reporting` | follows the key above | whether the engine's metrics reporter writes its counters to the database every 900 seconds. If unset, it stays on while the executor polls and goes off once the executor may wait. So a waiting engine is not woken by its own metrics |
+| `dmn-feel-legacy-behavior` | `false` | the engine evaluates decisions with its older FEEL implementation, which needs no FEEL engine library. An application which runs the Operaton adapter next to this one needs it, see [Decision tables next to the Operaton adapter](#decision-tables-next-to-the-operaton-adapter) |
 | `allow-listeners` | `false` | whether a `@WorkflowTask` method serves a `camunda:executionListener` of your model. If off, a model with such a listener does not boot, and the message says what to do. If on, each listener gets one method, with all the costs the switch brings. You can set it per workflow module and per workflow as well, see [Listeners somebody modelled](#listeners-somebody-modelled) |
 
 Retries are up to the engine, not the adapter. By default the job executor retries a failed task three times.
@@ -88,7 +90,8 @@ VanillaBP has a
 and this adapter reads only the three levels above the task. A value written at task level has no effect.
 [`serialization-format`](What-becomes-of-a-shared-value#what-your-application-can-say-about-it) and
 `allow-listeners` can be set down to a single workflow, and `tenant-id` down to a workflow module.
-`sleep-until-something-is-due` exists only at adapter level, because there is one job executor per engine.
+`sleep-until-something-is-due` and `dmn-feel-legacy-behavior` exist only at adapter level, because they are
+settings of the engine, and there is one engine per adapter id.
 
 This also answers what happens if the aggregate cannot be saved because another branch of the workflow changed
 it in the meantime
@@ -531,6 +534,47 @@ attribute as one expression and builds the id from both parts. A `camunda:called
 works the same way. A task pointing at a decision your module does NOT deploy breaks in this mode. The reference
 is renamed here, but the decision in the engine is not. Deploy the decision with the module, or stay with the
 tenant isolation of `by-adapter`.
+
+### Decision tables next to the Operaton adapter
+
+FEEL is the expression language of decision tables. Camunda 7 has two implementations of it. The default one is
+the library `org.camunda.feel:feel-engine`. The older one is part of the engine and needs no library.
+
+During a migration to Operaton your application runs both adapters. Then it gets two versions of that library, one
+from each engine, and the Camunda 7 engine does not start. The fix has two steps.
+
+First, exclude the library from the Camunda 7 adapter. On Quarkus the artifact is `camunda7-adapter-quarkus`.
+
+```xml
+<dependency>
+  <groupId>org.camunda.community.vanillabp</groupId>
+  <artifactId>camunda7-adapter-spring-boot</artifactId>
+  <exclusions>
+    <exclusion>
+      <groupId>org.camunda.feel</groupId>
+      <artifactId>feel-engine</artifactId>
+    </exclusion>
+  </exclusions>
+</dependency>
+```
+
+Second, let the Camunda 7 engine use its older FEEL implementation:
+
+```yaml
+vanillabp:
+  adapters:
+    camunda7:
+      dmn-feel-legacy-behavior: true
+```
+
+If the key is missing, the start ends with a message which names both steps. The
+[README of the Operaton adapter](https://github.com/vanillabp/operaton-adapter#side-by-side) explains the whole
+setup with both engines.
+
+The older implementation understands what simple decision tables use: comparisons, ranges and lists of values.
+Input expressions and output entries without an expression language of their own are read as JUEL then. A decision
+which needs more of FEEL, a function for example, has to move to Operaton before the switch. An application without
+decisions still needs both steps, because the engine does not start otherwise.
 
 ## What reaches the engine
 
