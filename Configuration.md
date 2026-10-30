@@ -925,6 +925,8 @@ quarkus:
     ...
     legacy:              # a second, named datasource for the OLD engine
       db-kind: postgresql
+      jdbc:
+        transactions: xa # see below
       ...
 vanillabp:
   adapters:
@@ -936,6 +938,25 @@ vanillabp:
 ```
 
 An unknown `data-source-name` fails the boot with a guiding message. So do two adapter ids sharing one datasource.
+
+**At most one of the two datasources may be without XA.** The engine on the named datasource shares its
+transactions with your datasource. Its job loads and saves your workflow aggregate there, and VanillaBP's outbox
+writes there. The transaction manager takes in only one datasource without XA per transaction. If neither side uses
+XA, your task handler runs, but then the engine's job rolls back. A start through the outbox fails the same way. So
+make the engine's datasource an XA datasource, as in the example:
+
+```yaml
+quarkus:
+  datasource:
+    legacy:
+      jdbc:
+        transactions: xa
+```
+
+Making your default datasource an XA datasource instead works as well
+(`quarkus.datasource.jdbc.transactions: xa`). The JDBC driver has to support XA. If neither side is XA, the boot
+stops and names both keys. An application whose only datasource is the engine's needs nothing of this, because each
+transaction has one datasource then.
 
 ### One datasource, two engines
 
