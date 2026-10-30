@@ -32,14 +32,6 @@ no cost. So these calls still fail where you made them, and not later in a log f
 | `startWorkflowByMessage` | the process of your `ProcessService` has a message start event of that name |
 | `startWorkflow` | nothing, there is no state yet to check |
 
-The checks of the first three rows hold only while no earlier operation of the same workflow still waits in the
-outbox. The engine has not seen such an operation yet, so its answer is about a state which is going to change. Say
-you complete a user task and then correlate the message the workflow waits for after that task. The engine runs the
-completion only after your commit, so nothing waits for the message yet. Here VanillaBP does not fail your call. It
-plans the correlation anyway, and the correlation runs after the completion. If the workflow still does not wait for
-the message then, the adapter skips the correlation and writes a warning to the log. The two starts are checked as
-before.
-
 ## Why it is worth the change
 
 An application which answered an open task while a timer job of the same workflow ran used to get this:
