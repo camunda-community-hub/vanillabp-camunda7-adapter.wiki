@@ -28,9 +28,27 @@ no cost. So these calls still fail where you made them, and not later in a log f
 |---|---|
 | `completeTask` / `cancelTask` | the task (the parked execution) still exists |
 | `completeUserTask` / `cancelUserTask` | the user task still exists |
-| `correlateMessage` | an execution of this workflow waits for that message, and with a correlation id: that it expects exactly this one |
+| `correlateMessage` | an execution of this workflow waits for that message, and with a correlation id: that it expects exactly this one. With a [message time-to-live](#a-message-which-comes-before-the-workflow-waits-for-it): only that a deployed model of the workflow module waits for that message |
 | `startWorkflowByMessage` | the process of your `ProcessService` has a message start event of that name |
 | `startWorkflow` | nothing, there is no state yet to check |
+
+### A message which comes before the workflow waits for it
+
+Completing a user task does not mean that the engine waits at the next event when your call returns. This adapter
+continues after every user task in a job of its own, so the engine reaches the next catch event a moment later.
+Without a time-to-live, a correlation which comes in that moment is refused at your call, as in version 1.
+
+Set `message-time-to-live` (see [Configuration](Configuration#the-adapters-properties)) to let such a message
+wait. The key and its meaning are the ones of the Camunda 8 adapter. Then your call checks only the model. After
+your commit, the outbox asks the engine whether a subscription waits. If none does yet, the entry is tried again
+later: soon at first, then less often, at most every 30 seconds. Once the time-to-live is over, counted from
+your call, the entry is blocked. Its reason names the message, the aggregate, the time-to-live and how long it
+waited. A correlation which waits does not hold up the other operations of the workflow. They pass it, so a later
+operation may reach the engine first. A Camunda 8 cluster which keeps a message behaves the same way.
+[(why)](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter/blob/main/DECISIONS.md)
+
+There is no window here in which a repeated message is dropped, unlike on Camunda 8. The outbox sends every entry
+once.
 
 ## Why it is worth the change
 
@@ -58,7 +76,9 @@ process would move forward while your data rolls back, a ghost progress. With th
   moves forward if that commit happened.
 - **Repeating is at-least-once.** Every operation is idempotent, so running it twice does no harm. A start skips an
   existing instance with the same business key and tenant. Completing or cancelling checks that the task is still
-  there. Correlating checks the subscription. A failure which the engine rejects as a wrong request
+  there. Correlating checks the subscription. With a time-to-live, a repetition which finds nothing waiting waits
+  like a first attempt. On an engine with a datasource of its own, a crash right after a correlation can therefore
+  end in a blocked entry once the time-to-live is over, although the message arrived. A failure which the engine rejects as a wrong request
   (`BadUserRequestException`) is not repeated at all. The outbox entry is blocked at once, and the log says why.
 - **A repeated start looks only at workflows started since you called `startWorkflow`.** Before VanillaBP repeats
   a start, it asks the engine's history whether the workflow exists already. It counts only the workflows of the
