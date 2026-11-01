@@ -67,8 +67,10 @@ vanillabp:
       # OPTIONAL: the job executor waits until the next job is due instead of polling
       # every 5 to 60 seconds - see 'Letting an idle engine go quiet' below
       sleep-until-something-is-due: true
+  workflow-modules:
+    loan-approval:
       # OPTIONAL: how long a correlated message waits for the workflow to reach the
-      # event which waits for it - see 'Transactional behavior'
+      # event which waits for it - see 'Transactional behavior'. Not below adapters.<id>
       message-time-to-live: 10m
 ```
 
@@ -84,7 +86,7 @@ vanillabp:
 | `sleep-until-something-is-due` | `false` | the job executor waits until the next job is due instead of polling every 5 to 60 seconds. A transaction which writes a job wakes it. It needs one database index and it changes the order in which jobs are picked up, see [Letting an idle engine go quiet](#letting-an-idle-engine-go-quiet) |
 | `db-metrics-reporting` | follows the key above | whether the engine's metrics reporter writes its counters to the database every 900 seconds. If unset, it stays on while the executor polls and goes off once the executor may wait. So a waiting engine is not woken by its own metrics |
 | `dmn-feel-legacy-behavior` | `false` | the engine evaluates decisions with its older FEEL implementation, which needs no FEEL engine library. An application which runs the Operaton adapter next to this one needs it, see [Decision tables next to the Operaton adapter](#decision-tables-next-to-the-operaton-adapter) |
-| `message-time-to-live` | — | how long a correlated message waits for the workflow to reach the event which waits for it. Same key and meaning as on Camunda 8. Not set, or zero, refuses a correlation nothing waits for at your call, as in version 1. You can set it per workflow module, per workflow and per message (`vanillabp.workflow-modules.<module>.workflows.<bpmn-process-id>.messages.<message-name>.adapters.<adapter-id>.message-time-to-live`), see [A message which comes before the workflow waits for it](Transactional-behavior#a-message-which-comes-before-the-workflow-waits-for-it). A value below zero fails the boot |
+| `vanillabp.workflow-modules.<module>.message-time-to-live` | — | how long a correlated message waits for the workflow to reach the event which waits for it. Not a key below `adapters.<adapter-id>` and written here in full for that reason: same key and meaning as on Camunda 8, so it names no adapter, and its widest level is the workflow module. Not set, or zero, refuses a correlation nothing waits for at your call, as in version 1. You can set it per workflow as well and per message (`vanillabp.workflow-modules.<module>.workflows.<bpmn-process-id>.messages.<message-name>.message-time-to-live`), see [A message which comes before the workflow waits for it](Transactional-behavior#a-message-which-comes-before-the-workflow-waits-for-it) |
 | `allow-listeners` | `false` | whether a `@WorkflowTask` method serves a `camunda:executionListener` of your model. If off, a model with such a listener does not boot, and the message says what to do. If on, each listener gets one method, with all the costs the switch brings. You can set it per workflow module and per workflow as well, see [Listeners somebody modelled](#listeners-somebody-modelled) |
 
 Retries are up to the engine, not the adapter. By default the job executor retries a failed task three times.
@@ -94,11 +96,12 @@ VanillaBP has a
 and this adapter reads only the three levels above the task. A value written at task level has no effect.
 [`serialization-format`](What-becomes-of-a-shared-value#what-your-application-can-say-about-it) and
 `allow-listeners` can be set down to a single workflow, and `tenant-id` down to a workflow module.
-`message-time-to-live` goes one level further, down to a single message. There the message takes the place of
-the task, under `workflows.<bpmn-process-id>.messages.<message-name>`. `<bpmn-process-id>` is the process whose
-model waits for the message, which may be a called process. The platform reads these levels for every adapter,
-the same way as for Camunda 8. Unlike the other keys, a `message-time-to-live` at task level ends the boot, and
-the message says where it belongs.
+`message-time-to-live` is no key of the adapter section. It names no adapter, starts at the workflow module and
+goes down to a single message. There the message takes the place of the task, under
+`workflows.<bpmn-process-id>.messages.<message-name>`. `<bpmn-process-id>` is the process whose model waits for
+the message, which may be a called process. The platform reads these levels for every adapter, the same way as
+for Camunda 8. Unlike the other keys, a `message-time-to-live` for the whole application, below
+`adapters.<adapter-id>` or at task level ends the boot, and the message says where it belongs.
 `sleep-until-something-is-due` and `dmn-feel-legacy-behavior` exist only at adapter level, because they are
 settings of the engine, and there is one engine per adapter id.
 

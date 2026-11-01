@@ -38,8 +38,9 @@ Completing a user task does not mean that the engine waits at the next event whe
 continues after every user task in a job of its own, so the engine reaches the next catch event a moment later.
 Without a time-to-live, a correlation which comes in that moment is refused at your call, as in version 1.
 
-Set `message-time-to-live` (see [Configuration](Configuration#the-adapters-properties)) to let such a message
-wait. The key and its meaning are the ones of the Camunda 8 adapter. Then your call checks only the model. After
+Set `message-time-to-live` for the workflow module, the workflow or the message (see
+[Configuration](Configuration#the-adapters-properties)) to let such a message wait. The key and its meaning are
+the ones of the Camunda 8 adapter. Then your call checks only the model. After
 your commit, the outbox asks the engine whether a subscription waits. If none does yet, the entry is tried again
 later: soon at first, then less often, at most every 30 seconds. Once the time-to-live is over, counted from
 your call, the entry is blocked. Its reason names the message, the aggregate, the time-to-live and how long it
