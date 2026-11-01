@@ -96,7 +96,9 @@ and this adapter reads only the three levels above the task. A value written at 
 `allow-listeners` can be set down to a single workflow, and `tenant-id` down to a workflow module.
 `message-time-to-live` goes one level further, down to a single message. There the message takes the place of
 the task, under `workflows.<bpmn-process-id>.messages.<message-name>`. `<bpmn-process-id>` is the process whose
-model waits for the message, which may be a called process.
+model waits for the message, which may be a called process. The platform reads these levels for every adapter,
+the same way as for Camunda 8. Unlike the other keys, a `message-time-to-live` at task level ends the boot, and
+the message says where it belongs.
 `sleep-until-something-is-due` and `dmn-feel-legacy-behavior` exist only at adapter level, because they are
 settings of the engine, and there is one engine per adapter id.
 
