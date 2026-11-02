@@ -26,8 +26,8 @@ no cost. So these calls still fail where you made them, and not later in a log f
 
 | You call | What is checked before your transaction may commit |
 |---|---|
-| `completeTask` / `cancelTask` | the task (the parked execution) still exists |
-| `completeUserTask` / `cancelUserTask` | the user task still exists |
+| `completeTask` / `cancelTask` | the task (the parked execution) still exists, and its instance is not [suspended](A-suspended-workflow) |
+| `completeUserTask` / `cancelUserTask` | the user task still exists, and its instance is not [suspended](A-suspended-workflow) |
 | `correlateMessage` | an execution of this workflow waits for that message, and with a correlation id: that it expects exactly this one. With a [message time-to-live](#a-message-which-comes-before-the-workflow-waits-for-it): only that a deployed model of the workflow module waits for that message |
 | `startWorkflowByMessage` | the process of your `ProcessService` has a message start event of that name |
 | `startWorkflow` | nothing, there is no state yet to check |

@@ -22,6 +22,8 @@ know:
    What this engine stores as itself, the serialization format the rest needs, and what it costs to configure none.
 1. [Cockpit, Tasklist and Admin](Cockpit-Tasklist-and-Admin)<br>
    Camunda's web applications at `/camunda`, on Spring Boot.
+1. [A suspended workflow](A-suspended-workflow)<br>
+   What your call and the outbox do while a process instance is suspended.
 1. [Deviations](Deviations)<br>
    Where this adapter does not deliver what VanillaBP promises.
 1. [What the adapter changes in the BPMN it deploys](#what-the-adapter-changes-in-the-bpmn-it-deploys)<br>
