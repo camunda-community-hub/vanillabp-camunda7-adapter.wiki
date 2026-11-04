@@ -13,6 +13,8 @@ goes through. You do not have to do anything for it.
    The outbox entry waits, uses no attempt, and goes through after the activation.
 1. [What counts as suspended](#what-counts-as-suspended)<br>
    A called process instance and a suspended process definition.
+1. [What an extension hears](#what-an-extension-hears)<br>
+   Extensions of VanillaBP learn about the refusal, and your call does not change.
 1. [Coming from version 1](#coming-from-version-1)<br>
    The engine's exception you may have caught, and the new case after your commit.
 
@@ -59,6 +61,17 @@ The engine decides, and the adapter adds no rule of its own:
   tasks can be answered as usual.
 - A process definition suspended without `includeProcessInstances(true)` stops new starts and leaves its running
   instances alone. Their tasks can be answered.
+
+## What an extension hears
+
+Each time the adapter finds a suspended instance, it tells the extensions of VanillaBP. It does so just before
+your call gets the exception, and just before the outbox entry waits, on every attempt. The extension gets the
+adapter id, the workflow module, the process, the aggregate id, the process instance id and the task.
+
+Your application sees nothing of this. Whatever an extension does with the news, your call gets the same
+exception. The Business Cockpit for Camunda 7 does not need it, because the history of the engine reports every
+suspension anyway. See [Extensions](https://github.com/vanillabp/adapter-platform-integration/wiki/Extensions) for
+what an extension author gets.
 
 ## Coming from version 1
 
